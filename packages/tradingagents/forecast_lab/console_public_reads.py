@@ -323,15 +323,19 @@ def queue_status(v):
     }
 
 
+def schedule_summary(v):
+    counts = row(v, numbers="total done failed skipped running pending", times="as_of")
+    if v.get("pending_source") == "queue":
+        counts["pending_source"] = "queue"
+    return counts
+
+
 FIXED = {
     "health": health,
     "metrics": metrics,
-    "queue": queue_status,
     "positions/market": items(position),
     "positions/closed": items(position),
-    "schedules/summary": lambda v: row(
-        v, numbers="total done failed skipped running pending", times="as_of"
-    ),
+    "schedules/summary": schedule_summary,
     "reports/tickers": items(report),
     "retrospective/summary": items(review),
     "portfolio/config": lambda v: portfolio(v, "config"),
@@ -439,6 +443,11 @@ def install_console_reads(app, reader=None):
     def console_read(path: str, request: Request):
         if len(path) > 100 or len(request.scope["query_string"]) > 180:
             raise HTTPException(400, "Invalid read request")
+        if path == "queue":
+            q = query_params(request, ("scope",))
+            if "scope" in q and q["scope"] != "schedules":
+                raise HTTPException(400, "Invalid queue scope")
+            return cached(path, queue_status, q)
         if path in FIXED:
             query_params(request, ())
             return cached(path, FIXED[path])

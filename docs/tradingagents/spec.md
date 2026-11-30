@@ -233,7 +233,7 @@ Market Analyst → [Msg Clear] → Social Analyst → [Msg Clear]
 
 - **Public READ**:
   - `/health` — 헬스체크 (uptime, scheduler, queue)
-  - `/queue` — 현재 분석 큐 상태 (running + pending)
+  - `/queue` — 현재 워커의 실행·대기 목록. 분석 예약 화면은 `/queue?scope=schedules`로 종목 분석 작업만 조회한다. 회고·RAG 검증·포트폴리오 작업은 전체 워커 목록에서 확인할 수 있다.
   - `/metrics` — 대시보드 지표 (active/closed 카운트, wins/losses, total_realized_pnl + total_unrealized_pnl + total_pnl). 통화 필터 없음 — FE에서 currencyStore 기반 클라이언트 필터링 (FR-045)
   - `/positions` — 포지션 목록 (`?status=` 필터) (FR-046)
   - `/positions/{id}` — 포지션 상세 (trades + reports 포함)
@@ -241,7 +241,7 @@ Market Analyst → [Msg Clear] → Social Analyst → [Msg Clear]
   - `/positions/closed` — 청산 포지션 목록 (outcome, return_pct, currency 포함) (FR-046)
   - `/position/{id}/graph` — OHLC 일봉 차트 데이터 (yfinance, 캐시 지원)
   - `/schedules` — 스케줄 목록
-  - `/schedules/summary` — 한국시간 오늘의 완료·실패·건너뜀·진행·대기 건수. 시세가 없거나 갱신되지 않아 분석 회차를 만들기 전에 종료한 종목도 건너뜀에 포함한다. 같은 날 같은 종목의 건너뜀 기록은 한 번만 센다. 그날 실제 분석 회차가 있으면 회차의 현재 상태를 집계하므로 재시도에 성공한 회차는 완료 한 건으로 표시된다.
+  - `/schedules/summary` — 한국시간 오늘의 완료·실패·건너뜀·진행 건수와 현재 분석 대기 건수의 합을 표시한다. 워커가 종목을 꺼내 시세를 확인한 뒤 회차를 생성하므로 대기 건수는 실제 분석 대기열에서 센다. 같은 회차가 재시도를 기다리는 동안은 대기 한 건으로 집계하고, 성공하면 완료 한 건으로 집계한다. 회차 생성 전에 시세가 없어 건너뛴 종목도 포함한다. 같은 날 같은 종목에 중복된 건너뜀 기록이 있으면 한 번만 센다.
   - `/schedules/{ticker}/cycles` — 특정 티커 분석 사이클 이력
   - `/schedules/{ticker}/cycles/{schedule_id}/events` — 사이클별 에이전트 이벤트 (FR-037)
   - `/reports` — 보고서 목록 (ticker/position_id 필터)

@@ -11,7 +11,7 @@ import logging
 import asyncio
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Literal, Optional
 from fastapi import APIRouter, HTTPException, Depends, Query
 from pydantic import BaseModel, Field
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
@@ -146,6 +146,7 @@ class ScheduleSummary(BaseModel):
     skipped: int
     running: int
     pending: int
+    pending_source: Literal["queue"] = "queue"
     as_of: datetime
 
 
@@ -1412,29 +1413,26 @@ async def retry_failed_schedule(ticker: str, _: bool = Depends(check_admin_token
         raise HTTPException(status_code=503, detail="Analysis queue is full")
 
 
-# Queue status endpoint
-@router.get("/queue", response_model=QueueStatusResponse, tags=["System"])
-async def get_queue_status():
-    """Get current analysis queue status (PUBLIC)."""
+def _pending_queue_items(*, schedules_only: bool = False) -> list[dict]:
+    """Snapshot the worker queue on its event loop, including jobs without a DB row."""
     from tradingagents.scheduler.ticker_scheduler import analysis_queue
 
-    running = app_module.current_running_ticker
-    pending = []
+    items = []
+    for entry in list(getattr(analysis_queue, "_queue", ())):
+        payload = entry[2] if isinstance(entry, tuple) and len(entry) == 3 else entry
+        if isinstance(payload, str):
+            payload = {"ticker": payload}
+        if isinstance(payload, dict) and payload.get("ticker") and not (schedules_only and payload.get("type")):
+            items.append(payload)
+    return items
 
-    if analysis_queue and not analysis_queue.empty():
-        queue_any: Any = analysis_queue
-        raw_pending = list(getattr(queue_any, "_queue", []))
-        for entry in raw_pending:
-            item = entry
-            if isinstance(entry, tuple) and len(entry) == 3:
-                _, _, item = entry
-            if isinstance(item, dict):
-                ticker = item.get("ticker")
-            else:
-                ticker = item
-            if ticker:
-                pending.append(ticker)
 
+@router.get("/queue", response_model=QueueStatusResponse, tags=["System"])
+async def get_queue_status(scope: Optional[Literal["schedules"]] = None):
+    """Get current analysis queue status (PUBLIC)."""
+    schedules_only = scope == "schedules"
+    running = None if schedules_only and app_module.current_running_type else app_module.current_running_ticker
+    pending = [item["ticker"] for item in _pending_queue_items(schedules_only=schedules_only)]
     return QueueStatusResponse(
         running=running,
         pending=pending,
@@ -1458,10 +1456,16 @@ async def get_schedule_summary():
     event_start = start_of_day.astimezone().replace(tzinfo=None).isoformat()
     event_end = end_of_day.astimezone().replace(tzinfo=None).isoformat()
 
+    # A fresh analysis gets a schedule_job_id only after the worker's skip checks.
+    # A queued retry already owns its row. Its old failure is replaced by pending.
+    # The same worker also runs typed portfolio, RAG and retrospective tasks.
+    pending = _pending_queue_items(schedules_only=True)
+    queued_tickers = [item["ticker"] for item in pending]
+    queued_job_ids = [item["schedule_job_id"] for item in pending if item.get("schedule_job_id")]
     rows = conn.execute(
         """
         WITH today_jobs AS (
-            SELECT j.status, c.ticker
+            SELECT j.id, j.status, c.ticker
             FROM schedule_jobs j
             JOIN schedule_configs c ON c.id = j.schedule_config_id
             WHERE j.created_at >= %s AND j.created_at < %s
@@ -1471,9 +1475,11 @@ async def get_schedule_summary():
             WHERE e.created_at >= %s::timestamptz AND e.created_at < %s::timestamptz
               AND e.schedule_job_id IS NULL AND e.agent = 'system' AND e.status = 'skipped'
               AND e.ticker <> ''
+              AND e.ticker <> ALL(%s::text[])
               AND NOT EXISTS (SELECT 1 FROM today_jobs j WHERE j.ticker = e.ticker)
         ), outcomes AS (
             SELECT status FROM today_jobs
+            WHERE id <> ALL(%s::bigint[]) AND status <> 'pending'
             UNION ALL
             SELECT 'skipped' FROM skipped_tickers
         )
@@ -1481,7 +1487,7 @@ async def get_schedule_summary():
         FROM outcomes
         GROUP BY status
         """,
-        (start_of_day, end_of_day, event_start, event_end),
+        (start_of_day, end_of_day, event_start, event_end, queued_tickers, queued_job_ids),
     ).fetchall()
 
     counts = {"done": 0, "failed": 0, "skipped": 0, "running": 0, "pending": 0}
@@ -1490,6 +1496,7 @@ async def get_schedule_summary():
         if status in counts:
             counts[status] = int(row["count"]) if row["count"] is not None else 0
 
+    counts["pending"] = len(pending)
     total = sum(counts.values())
     return ScheduleSummary(total=total, as_of=now, **counts)
 

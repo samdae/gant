@@ -138,7 +138,7 @@ finally { Remove-Item Env:FORECAST_LAB_ACCEPTANCE_DSN -ErrorAction SilentlyConti
 - 같은 Windows 사용자의 접근 제한 디렉터리에 `lab.env`와 `acceptance.env`를 분리해 보관한다. 운영값은 연구 DSN, 모델, 스케줄러 활성 플래그, 스캔 간격, 외부 비교 활성 플래그다. 검증의 `FORECAST_LAB_STATE_DIR`도 분리한다.
 - 새 PC에서는 별도 pgdata를 `initdb --auth=scram-sha-256 --encoding=UTF8`로 생성하고 loopback 55434로 구동한다. 전용 로그인 역할을 만든 뒤 연구·검증 DB만 소유하게 한다. `lab.env`에는 `FORECAST_LAB_DSN=postgresql://forecast_lab_app:<전용 암호>@127.0.0.1:55434/forecast_lab_research`를 설정한다. 검증 DSN은 동일 형식으로 별도 DB명을 사용한다. 실행 전 두 설정의 접근 권한과 포트를 확인한다.
 - 연구 백업은 PostgreSQL custom dump 형식(`pg_dump -Fc`)으로 생성하고 `pg_restore -l`과 읽기 검증을 수행한다. 연구 원본에 복원하기 전에 별도 빈 연구 DB에서 사례 수·방법별 발행 수·만기 결과·기억 수가 일치하는지 확인한다. 기존 공개 서비스의 DB 리셋·백업 스크립트는 기존 서비스 전용이다.
-- 앱 코드를 교체할 때는 `/api/status`에서 활성 분석을 확인한다. 8014 리스너가 이 체크아웃의 `tradingagents.forecast_lab.app`인 것을 확인한 후에만 해당 프로세스를 재시작한다. PostgreSQL은 계속 실행해도 된다. 다시 시작하면 이미 발행된 확률은 재발행하지 않고, 개장 전 남은 방법을 처리한다.
+- 앱 코드를 교체할 때는 8014의 `/api/status`에서 연구 스캔 상태를, `/workspace-api/queue`에서 가상매매 워커의 실행 종목과 전체 대기열을 함께 확인한다. 회차 생성 전의 대기 종목은 메모리에 있으므로 워커가 진행 중이면 큐가 비고 연구 스캔이 유휴 상태가 된 뒤 교체한다. 8014 리스너가 이 체크아웃의 `tradingagents.forecast_lab.app`인 것을 확인한 후 해당 프로세스를 재시작한다. 다시 시작하면 이미 발행된 확률은 재발행하지 않고, 개장 전 남은 방법을 처리한다.
 
 ### 자동 작업과 복원 확인
 

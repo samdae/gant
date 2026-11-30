@@ -58,6 +58,7 @@ queue_worker_task: Optional[asyncio.Task] = None
 _app_start_time: float = 0.0
 _event_loop: Optional[asyncio.AbstractEventLoop] = None
 current_running_ticker: Optional[str] = None
+current_running_type: Optional[str] = None
 ws_subscribers: Dict[str, List[asyncio.Queue]] = defaultdict(list)
 
 
@@ -147,7 +148,7 @@ async def _queue_worker():
     """
     from tradingagents.scheduler.ticker_scheduler import analysis_queue
 
-    global current_running_ticker
+    global current_running_ticker, current_running_type
 
     logger.info("Queue worker started")
 
@@ -197,6 +198,7 @@ async def _queue_worker():
                 _queue_snapshot(analysis_queue),
             )
             current_running_ticker = ticker
+            current_running_type = item.get("type") if isinstance(item, dict) else None
             logger.info(f"Queue worker: Processing {ticker}")
 
             broadcast_status(
@@ -308,6 +310,7 @@ async def _queue_worker():
             logger.exception("Queue worker failed to process entry")
         finally:
             current_running_ticker = None
+            current_running_type = None
             analysis_queue.task_done()
             if graph:
                 graph.set_status_callback(None)

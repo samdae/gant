@@ -52,6 +52,84 @@ class LedgerDatabaseTests(unittest.TestCase):
         cls.addClassCleanup(cls.db.close)
         cls.db.init_schema()
 
+    def test_daily_summary_counts_the_waiting_queue_and_replaces_retried_outcomes(self):
+        from asyncio import PriorityQueue
+        from datetime import datetime, timedelta
+        from zoneinfo import ZoneInfo
+        from fastapi.testclient import TestClient
+        from tradingagents.api.app import app
+
+        now = datetime(2041, 3, 21, 8, 13, tzinfo=ZoneInfo("Asia/Seoul"))
+        conn = self.db.get_connection()
+        queue = PriorityQueue()
+        client = TestClient(app)
+        self.addCleanup(client.close)
+
+        with (
+            conn.transaction(force_rollback=True),
+            patch("tradingagents.api.app.scheduler", db=self.db),
+            patch.object(self.db, "get_connection", return_value=conn),
+            patch("tradingagents.api.routes.datetime") as clock,
+            patch("tradingagents.scheduler.ticker_scheduler.analysis_queue", queue),
+        ):
+            clock.now.return_value = now
+            configs = ScheduleConfigRepository(self.db)
+
+            def add_job(ticker, status, when=now):
+                config_id = configs.create(ticker, 1, commit=False)
+                return conn.execute(
+                    """INSERT INTO schedule_jobs (schedule_config_id, scheduled_cycle, status, created_at)
+                       VALUES (%s, 1, %s, %s) RETURNING id""", (config_id, status, when)
+                ).fetchone()["id"]
+
+            for i in range(5):
+                add_job(f"DONE{i}", "done")
+            add_job("KO", "running")
+            retry = add_job("RETRY", "failed")
+            older_retry = add_job("OLD", "failed", now - timedelta(days=1))
+            add_job("STALE", "pending")  # Not in the worker queue.
+            conn.execute(
+                """INSERT INTO schedule_job_events (ticker, agent, status, message, created_at)
+                   VALUES ('BTC-USD', 'system', 'skipped', 'No data', %s)""",
+                (now.astimezone().replace(tzinfo=None),),
+            )
+            entries = [
+                {"ticker": "RETRY", "schedule_job_id": retry},
+                {"ticker": "OLD", "schedule_job_id": older_retry},
+                "BTC-USD",
+                *({"ticker": f"WAIT{i}"} for i in range(5)),
+            ]
+            for seq, item in enumerate(entries):
+                queue.put_nowait((1, seq, item))
+
+            def counts(**overrides):
+                expected = dict(total=14, done=5, running=1, pending=8, skipped=0, failed=0, pending_source="queue")
+                response = client.get("/schedules/summary")
+                response.raise_for_status()
+                values = response.json()
+                values.pop("as_of")
+                self.assertEqual(values, expected | overrides)
+
+            self.assertEqual(len(client.get("/queue").json()["pending"]), 8)
+            counts()
+            for seq, kind in enumerate(("retrospective", "rag_validation", "portfolio_daily", "portfolio_weekly")):
+                queue.put_nowait((2, seq, {"type": kind, "ticker": "WAIT0"}))
+            queue.put_nowait((2, 4, {"ticker": ""}))
+            with patch("tradingagents.api.app.current_running_ticker", "KO"):
+                for kind in (None, "retrospective"):
+                    with patch("tradingagents.api.app.current_running_type", kind):
+                        scheduled = client.get("/queue?scope=schedules").json()
+                        self.assertEqual(len(scheduled["pending"]), 8)
+                        self.assertEqual(scheduled["running"], None if kind else "KO")
+                        self.assertEqual(scheduled["total"], 8 if kind else 9)
+                        all_work = client.get("/queue").json()
+                        self.assertEqual(len(all_work["pending"]), 12)
+                        self.assertEqual(all_work["running"], "KO")
+            counts()
+            queue.get_nowait()
+            conn.execute("UPDATE schedule_jobs SET status='done' WHERE id=%s", (retry,))
+            counts(done=6, pending=7)
+
     def test_schedule_summary_counts_each_skipped_ticker_once_across_retry(self):
         from datetime import UTC, datetime, timedelta
         from zoneinfo import ZoneInfo
@@ -118,7 +196,7 @@ class LedgerDatabaseTests(unittest.TestCase):
                     self.assertEqual(response.status_code, 200)
                     summary = response.json()
                     summary.pop("as_of")
-                    expected = dict(total=14, skipped=13, pending=0, running=0, failed=0, done=0)
+                    expected = dict(total=14, skipped=13, pending=0, running=0, failed=0, done=0, pending_source="queue")
                     expected[status] = 1
                     self.assertEqual(summary, expected)
 
