@@ -12,7 +12,7 @@ export const fetchPositionsMarket = () => getJson("/positions/market");
 export const fetchPositionsClosed = () => getJson("/positions/closed");
 export const fetchPositions = (status?: string) =>
   getJson(status ? `/positions?status=${encodeURIComponent(status)}` : "/positions");
-export const fetchQueue = () => getJson("/queue");
+export const fetchQueue = (scope?: "schedules") => getJson(scope ? "/queue?scope=schedules" : "/queue");
 export const fetchScheduleSummary = () => getJson("/schedules/summary");
 export type LiveMessage = {
   agent?: string;

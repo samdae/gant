@@ -113,7 +113,10 @@ test("anonymous four-hour public reads", async (t) => {
   await t.test("live and account endpoints bypass browser storage and mutation is refused", async () => {
     body = () => ({version: calls});
     const entries = stored.size;
-    for (const path of ["/api/status", "/api/stats?market=us", "/workspace-api/queue", "/workspace-api/portfolio/config"]) {
+    for (const path of [
+      "/api/status", "/api/stats?market=us", "/workspace-api/queue", "/workspace-api/queue?scope=schedules",
+      "/workspace-api/schedules/summary", "/workspace-api/portfolio/config",
+    ]) {
       assert.notDeepEqual(await read(path), await read(path));
     }
     const before = calls;

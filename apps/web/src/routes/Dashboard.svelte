@@ -7,12 +7,14 @@
   import { onMount } from "svelte";
   import { location } from "svelte-spa-router";
   import { isForecastLab } from "../lib/workspace";
+  import { dashboardScheduleSummary, type AnalysisQueue, type ScheduleSummary } from "../lib/scheduleSummary";
   import {
     fetchReportTickers,
     fetchHealth,
     fetchMetrics,
     fetchPositionsMarket,
     fetchQueue,
+    fetchSchedules,
     fetchScheduleSummary,
     fetchPortfolioConfig,
     fetchPortfolioHoldings,
@@ -59,29 +61,13 @@
     return_pct: number;
   };
 
-  type QueueStatus = {
-    running: string | null;
-    pending: string[];
-    total: number;
-  };
-
-  type ScheduleSummary = {
-    total: number;
-    done: number;
-    failed: number;
-    skipped: number;
-    running: number;
-    pending: number;
-    as_of: string;
-  };
-
   let loading = true;
   let error = "";
   let metrics: Metrics | null = null;
   let accuracyHelp: HTMLDialogElement;
   let health: Health | null = null;
   let positions: PositionMarket[] = [];
-  let queue: QueueStatus = { running: null, pending: [], total: 0 };
+  let queue: AnalysisQueue = { running: null, pending: [], total: 0 };
   let scheduleSummary: ScheduleSummary | null = null;
   let todayRunsTotal: number | null = null;
   let portfolioConfig: { total_fund?: number; available_cash?: number; initial_capital?: number; base_currency?: string } | null = null;
@@ -126,7 +112,7 @@
       const base: Promise<unknown>[] = [
         fetchMetrics(),
         fetchPositionsMarket(),
-        fetchQueue(),
+        fetchQueue(isForecastLab ? "schedules" : undefined),
         fetchHealth(),
         fetchScheduleSummary(),
       ];
@@ -135,12 +121,15 @@
         base.push(fetchPortfolioHoldings());
       }
       const results = await Promise.all(base);
+      const nextQueue = results[2] as AnalysisQueue;
+      const rawSummary = results[4] as ScheduleSummary | null;
+      const nextSummary = isForecastLab ? await dashboardScheduleSummary(rawSummary, nextQueue, fetchSchedules) : rawSummary;
       if (request !== generation) return;
       metrics = results[0] as Metrics;
       positions = (results[1] as PositionMarket[]) || [];
-      queue = (results[2] as QueueStatus) || { running: null, pending: [], total: 0 };
+      queue = nextQueue || { running: null, pending: [], total: 0 };
       health = results[3] as Health;
-      scheduleSummary = results[4] as ScheduleSummary;
+      scheduleSummary = nextSummary;
       if ($viewMode === "portfolio" && results[5]) {
         const pc = results[5] as { config?: { total_fund?: number; available_cash?: number; initial_capital?: number; base_currency?: string } };
         portfolioConfig = pc?.config ?? null;

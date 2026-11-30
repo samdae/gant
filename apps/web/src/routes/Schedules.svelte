@@ -69,7 +69,7 @@
     try {
       const [scheduleRes, queueRes] = await Promise.all([
         fetchSchedules(),
-        fetchQueue(),
+        fetchQueue("schedules"),
       ]);
       schedules = (scheduleRes as Schedule[]) || [];
       queue = (queueRes as QueueStatus) || { running: null, pending: [] };
