@@ -11,6 +11,8 @@
 
 예측·모의매매·학습·채점의 실행 주체는 v2다. v3의 두 웹 서버는 읽기 전용이다. 관측 현황에 표시되는 스케줄러 상태와 분석 예약 목록도 v2의 것이다. v3 설치 앱은 ‘리포트’로 시작한다. 좌측 상단 GANT 로고는 대시보드를 연다.
 
+대시보드의 일정 집계는 `/workspace-api/schedules/summary`, 예약 목록의 분석 대기열은 `/workspace-api/queue?scope=schedules`로 확인한다. 전체 작업을 보여주는 `/workspace-api/queue`에는 회고·포트폴리오 등도 들어간다. 두 대기열 조회는 별도 캐시를 사용한다.
+
 ## 개발 도구
 
 현재 Windows 사용자에 설치한 Impeccable은 화면 설계와 실제 렌더링 점검에, last30days는 출처를 수동으로 조사할 때 사용한다. Codex 사용자 스킬은 %USERPROFILE%\.codex\skills 아래에 있다. last30days 4.6.0은 Python 3.12 이상으로 실행한다.

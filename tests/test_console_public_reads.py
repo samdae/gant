@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from tradingagents.forecast_lab.console_public_reads import (
     install_console_reads,
     public_narrative,
+    schedule_summary,
 )
 
 
@@ -101,6 +102,21 @@ class PublicConsoleTests(unittest.TestCase):
         self.app = FastAPI()
         install_console_reads(self.app, reader)
         self.client = TestClient(self.app)
+
+    def test_schedule_queue_scope_is_validated_and_cached_separately(self):
+        queue = "/workspace-api/queue"
+        schedules = queue + "?scope=schedules"
+        self.data[schedules] = {"pending": [], "running": None, "total": 0}
+        self.assertEqual(self.client.get(queue).json()["pending"], ["KO"])
+        self.assertEqual(self.client.get(schedules).json()["pending"], [])
+        self.assertEqual(self.client.get(schedules).json()["total"], 0)
+        for suffix in ("?scope=unknown", "?scope=schedules&scope=schedules", "?scope=schedules&x=1"):
+            self.assertEqual(self.client.get(queue + suffix).status_code, 400)
+        self.assertEqual(self.calls, [queue, schedules])
+        for source in (None, "unexpected", "queue"):
+            result = schedule_summary({"total": 2, "pending_source": source})
+            self.assertEqual(result["total"], 2)
+            self.assertEqual("pending_source" in result, source == "queue")
 
     def test_original_narrative_and_simulated_balances_with_explicit_fields(self):
         item = self.client.get("/workspace-api/reports?ticker=KO&limit=1").json()[0]
