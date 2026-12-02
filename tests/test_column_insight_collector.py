@@ -81,6 +81,21 @@ def test_index_rejects_duplicates_even_when_total_count_matches(monkeypatch):
         collector.enumerate_public(pool)
 
 
+def test_local_note_only_applies_to_reviewed_source_version(monkeypatch, tmp_path):
+    monkeypatch.setattr(collector, "enumerate_public", lambda _: [row("101")])
+    monkeypatch.setattr(collector, "get", lambda *a, **k: article("101"))
+    collector.run(tmp_path)
+    path = tmp_path / "archive/posts/101.json"
+    checksum = collector.read(path)["source_text_sha256"]
+    collector.write(tmp_path / "editorial-notes.json", {"101": {"source_text_sha256": checksum, "summary_ko": "편집 요약"}})
+    collector.run(tmp_path)
+    previous = collector.read(path)
+    assert previous["summary_ko"] == "편집 요약"
+    monkeypatch.setattr(collector, "get", lambda *a, **k: article("101").replace("생산 지표", "수요 지표"))
+    new = collector.collect_post(row("101"), previous, {"source_text_sha256": checksum, "summary_ko": "편집 요약"})
+    assert "summary_ko" not in new
+
+
 def test_server_requested_pause_survives_process_restart(monkeypatch, tmp_path):
     archive = tmp_path / "archive"
     until = (collector.datetime.now(collector.KST) + timedelta(hours=1)).isoformat()

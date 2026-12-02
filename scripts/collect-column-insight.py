@@ -250,7 +250,10 @@ def collect_post(row, old, seed):
         data["preview"] = short_preview(lines)
     if seed.get("summary_ko"):
         # Editorial notes belong to the version originally sampled.
-        if not old or (old.get("source_text_sha256") == data["source_text_sha256"] and old.get("summary_ko")):
+        expected = seed.get("source_text_sha256")
+        matches = expected == data["source_text_sha256"] if expected else (
+            not old or (old.get("source_text_sha256") == data["source_text_sha256"] and old.get("summary_ko")))
+        if matches:
             data["summary_ko"] = seed["summary_ko"]
             if state == "metadata_only":
                 data["content_status"] = "summary_only"
@@ -297,6 +300,9 @@ def run(root):
     try:
         seed_path = root / "2026-12-02" / "sample.json"
         samples = {e["post_id"]: e for e in read(seed_path)["posts"]} if seed_path.exists() else {}
+        notes_path = root / "editorial-notes.json"
+        notes = read(notes_path) if notes_path.exists() else {}
+        samples.update({key: {**samples.get(key, {}), **note} for key, note in notes.items()})
         with ThreadPoolExecutor(max_workers=4) as pool:
             rows = enumerate_public(pool)
             index = {}
@@ -313,7 +319,10 @@ def run(root):
                     due = checked_day < day and (rank < 50 or slot == day.toordinal() % 30 or (day - checked_day).days >= 30)
                     missing_preview = rec["content_status"] == "no_cc_notice" and "preview" not in rec
                     missing_summary = rec["content_status"] == "summary_only" and not rec.get("summary_ko")
-                    if (not due and not missing_preview and not missing_summary
+                    note = notes.get(pid, {})
+                    note_changed = (bool(note) and note["source_text_sha256"] == rec["source_text_sha256"]
+                                    and note["summary_ko"] != rec.get("summary_ko"))
+                    if (not due and not missing_preview and not missing_summary and not note_changed
                             and rec["list_title"] == row["title"] and rec["category_id"] == row["category_id"]):
                         continue
                 work.append(row)
