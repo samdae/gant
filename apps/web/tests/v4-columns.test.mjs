@@ -220,6 +220,50 @@ test("semantic search accepts only corpus members scored for their current sourc
   );
 });
 
+test("topic browsing is exact; independently verified answers enter reading and search once at their current revision", async (t) => {
+  const { get, req, write, posts, publishIndex } = await fixture(t);
+  const topic = { key: "해상운임", label: "해상 운임" };
+  const articles = Object.fromEntries(posts.map(p => [p.post_id, {
+    version, tags: [topic, topic, {key:"",label:"무효"}],
+  }]));
+  const edge = {source_id:"1002", target_id:"1003", source_version:version, target_version:version,
+    question:"어떤 조건에서 운임이 달라졌나?", reason:"두 시기의 물동량과 운임 조건을 비교한다.", kind:"조건 비교",
+    private_evidence:"절대 공개하지 않을 원문 발췌"};
+  const search = "?q=" + encodeURIComponent("첫");
+  assert.ok(!(await get(search)).posts.some(p => p.post_id === "1003"));
+  await write("relations-public.json", {articles, edges:[]});
+  const before = await get("/1002");
+  assert.deepEqual(before.tags, [topic]);
+  assert.ok(!before.related.some(p => p.post_id === "1003"));
+  const byTag = await get("?tag=" + encodeURIComponent(topic.key) + "&offset=1&limit=1");
+  assert.equal(byTag.total, 3);
+  assert.deepEqual(byTag.tag, topic);
+  assert.deepEqual(byTag.posts.map(p => p.post_id), ["1003"]);
+  assert.equal((await get("?tag=" + encodeURIComponent("해상"))).total, 0);
+  assert.equal((await req("?daily=1&tag=x")).status, 400);
+  await write("relations-public.json", {articles, edges:[
+    edge, edge, {...edge,target_id:"1001"}, {...edge,source_id:"1003",target_id:"1002"},
+    {...edge,source_id:"1003",target_id:"1001",source_version:"c".repeat(64)},
+    {...edge,source_id:"1003",target_id:"1001",kind:"명칭만 일치"},
+    {...edge,target_id:"9999"},
+  ]});
+  const source = await get("/1002"), target = await get("/1003");
+  assert.deepEqual(source.related.map(p => p.post_id).sort(), ["1001","1003"]);
+  assert.equal(source.related.find(p => p.post_id === "1001").kind, "저자 직접 링크");
+  assert.deepEqual(source.related.find(p => p.post_id === "1003").verification,
+    {direction:"outgoing",kind:edge.kind,question:edge.question,reason:edge.reason});
+  assert.equal(target.later_related[0].verification.direction, "incoming");
+  assert.ok(!target.related[0].verification);
+  assert.ok(!JSON.stringify(source).includes(edge.private_evidence));
+  assert.ok((await get(search + "&tag=" + encodeURIComponent(topic.key))).posts.find(p => p.post_id === "1003").channels.includes("그래프"));
+  const revised = {...posts[1], content_sha256:"d".repeat(64)};
+  await write("posts/1003.json", revised);
+  await publishIndex([posts[0], revised, posts[2]]);
+  assert.deepEqual((await get("/1003")).tags, []);
+  assert.ok(!(await get("/1002")).related.some(p => p.post_id === "1003"));
+  assert.equal((await get("?tag=" + encodeURIComponent(topic.key))).total, 2);
+});
+
 test("search uses visible full text, graph and current directory membership", async (t) => {
   const { get, posts, publishIndex } = await fixture(t);
   const q = (x) => "?q=" + encodeURIComponent(x);
@@ -228,4 +272,35 @@ test("search uses visible full text, graph and current directory membership", as
   assert.equal((await get(q("글 내부 전용"))).total, 0);
   await publishIndex(posts.filter((p) => p.post_id !== "1002"));
   assert.equal((await get(q("브렌트유"))).total, 0);
+});
+
+test("a relation backfill updates a warm search worker without interrupting an in-flight query", async (t) => {
+  let announce, release, hold = false;
+  const received = new Promise(resolve => { announce = resolve; });
+  const resume = new Promise(resolve => { release = resolve; });
+  const semantic = createServer(async (_req, res) => {
+    if (hold) {
+      announce();
+      await resume;
+    }
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify({model:"intfloat/multilingual-e5-base", hits:[]}));
+  });
+  semantic.listen(0, "127.0.0.1");
+  await once(semantic, "listening");
+  t.after(() => new Promise(resolve => semantic.close(resolve)));
+  const {get, write} = await fixture(t, "http://127.0.0.1:" + semantic.address().port);
+  const search = "?q=" + encodeURIComponent("첫");
+  assert.ok(!(await get(search)).posts.some(p => p.post_id === "1003"));
+  hold = true;
+  const pending = get(search);
+  try {
+    await received;
+    await write("relations-public.json", {articles:{}, edges:[
+      {source_id:"1002", target_id:"1003", source_version:version, target_version:version,
+       question:"운임은 왜 달라졌나?", reason:"공급 조건을 대조한다.", kind:"조건 비교"},
+    ]});
+    assert.ok((await get("/1002")).related.some(p => p.post_id === "1003"));
+  } finally { release(); }
+  assert.ok((await pending).posts.find(p => p.post_id === "1003").channels.includes("그래프"));
 });

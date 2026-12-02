@@ -20,10 +20,13 @@
     : article?.preview ? "원문 발췌" : agentSummary ? "에이전트 요약" : "수록 정보";
   $: tabs = [{key:"comment",label:"GANT 해석"},{key:"body",label:bodyLabel},{key:"related",label:"함께 읽기"}];
   $: consulted = article?.related.filter(other => article?.comment?.consulted_post_ids?.includes(other.post_id)) || [];
-  $: relatedGroups = article ? [
-    {title:"함께 읽을 과거 컬럼", posts:article.related},
-    {title:"이후 연결된 컬럼", posts:article.later_related || []}
-  ].filter(group => group.posts.length) : [];
+  $: neighbors = article ? [...article.related, ...(article.later_related || [])] : [];
+  $: relatedGroups = [
+    {title:"이 글의 질문에 답하는 과거 컬럼", posts:neighbors.filter(p => p.verification?.direction === "outgoing")},
+    {title:"이 글을 근거로 읽는 후속 컬럼", posts:neighbors.filter(p => p.verification?.direction === "incoming")},
+    {title:"자료를 비교한 컬럼", posts:neighbors.filter(p => !p.verification && p.kind === "근거 비교")},
+    {title:"원문 인용으로 연결된 컬럼", posts:neighbors.filter(p => !p.verification && p.kind !== "근거 비교")}
+  ].filter(group => group.posts.length);
   $: relatedCount = relatedGroups.reduce((count,group) => count + group.posts.length, 0);
 
   async function load(id: string, _attempt: number) {
@@ -51,6 +54,11 @@
     <header class="reader-head">
       <h1>{article.title}</h1>
       <p class="column-meta"><a href={columnHref({day:article.published_at.slice(0,10)})}><time datetime={article.published_at}>{columnDate(article.published_at,true)} KST 발행</time></a>{#if article.category}<span>{article.category}</span>{/if}</p>
+      {#if article.tags?.length}
+        <nav class="topics" aria-label="같은 주제의 컬럼">
+          {#each article.tags as tag (tag.key)}<a href={columnHref({archive:true,tag:tag.key})} aria-label={tag.label + " 태그의 컬럼 보기"}>#{tag.label}</a>{/each}
+        </nav>
+      {/if}
     </header>
     <nav class="reader-nav" aria-label="글 읽기">
       {#each tabs as item}
@@ -78,16 +86,19 @@
           {:else}<p class="column-state">이 글에는 아직 저장된 코멘트가 없습니다.</p>{/if}
         {:else if tab === "related"}
           {#each relatedGroups as group}
-            <h2>{group.title}</h2>
+            <section class="relation-group"><h2>{group.title}</h2>
             <ul class="relations">
               {#each group.posts as other (other.post_id)}
                 <li><a href={columnHref(view,other.post_id)}>
-                  <time class="column-meta" datetime={other.published_at}>{columnDate(other.published_at)}</time>
+                  <span class="column-meta"><time datetime={other.published_at}>{columnDate(other.published_at)}</time> · {other.verification?.kind ?? other.kind}{#if other.verification && other.kind !== "질문 검증"} · {other.kind}{/if}</span>
                   <strong>{other.title} <WorkspaceIcon name="chevron" size={15} /></strong>
-                  <span>{other.reason}</span>
+                  {#if other.verification}
+                    <span class="question">{other.verification.direction === "outgoing" ? "이 글의 질문" : "후속 글의 질문"} · {other.verification.question}</span>
+                    <span>{other.verification.reason}</span>
+                  {:else}<span>{other.reason}</span>{/if}
                 </a></li>
               {/each}
-            </ul>
+            </ul></section>
           {:else}<h2>함께 읽을 컬럼</h2><p class="column-state">이 글과 연결된 컬럼이 없습니다.</p>{/each}
         {:else}
           <h2>{bodyLabel}</h2>
@@ -118,6 +129,9 @@
   .reader-head p,.paper footer { display:flex; flex-wrap:wrap; column-gap:13px; row-gap:3px; }
   .reader-head p { margin:12px 0 0; }
   .reader-head a { color:inherit; text-underline-offset:3px; }
+  .topics { display:flex; flex-wrap:wrap; gap:0 14px; margin-top:5px; }
+  .topics a { display:inline-flex; align-items:center; min-height:44px; max-width:100%; color:var(--fl-accent); font-size:.88rem; text-decoration:none; overflow-wrap:anywhere; }
+  .topics a:hover,.topics a:focus-visible { text-decoration:underline; }
   .reader-nav { display:flex; gap:clamp(6px,1.3vw,18px); border-bottom:1px solid var(--fl-line); }
   .reader-nav a { display:inline-flex; min-height:44px; align-items:center; gap:5px; color:var(--fl-muted); padding:0 8px; text-decoration:none; font-size:.92rem; border-bottom:2px solid transparent; font-weight:650; }
   .reader-nav a[aria-current] { color:var(--fl-accent); border-color:currentColor; }
@@ -141,10 +155,12 @@
   dd { margin:2px 0; color:var(--fl-ink); }
   dd a { color:var(--fl-accent); text-underline-offset:3px; }
   .relations { list-style:none; margin:0; padding:0; }
+  .relation-group + .relation-group { margin-top:26px; }
   .relations li+li { border-top:1px solid var(--fl-line); }
   .relations a { display:grid; gap:4px; padding:13px 0; text-decoration:none; color:var(--fl-ink); }
   .relations strong { font-size:1.03rem; line-height:1.5; word-break:keep-all; overflow-wrap:anywhere; }
   .relations a span { font-size:.9rem; line-height:1.6; color:var(--fl-muted); }
+  .relations .question { color:var(--fl-ink); margin-top:5px; }
   .relations a:hover strong,.back:hover { color:var(--fl-accent-hover); text-decoration:underline; text-underline-offset:4px; }
   @media(max-width:780px){.reader-layout { grid-template-columns:1fr; } aside { border-top:1px solid var(--fl-line); } }
 </style>

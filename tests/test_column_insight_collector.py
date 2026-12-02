@@ -110,11 +110,15 @@ def test_server_requested_pause_survives_process_restart(monkeypatch, tmp_path):
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows scheduled task entry point")
-def test_daily_entry_reconciles_comments_even_without_new_articles(monkeypatch, tmp_path):
+def test_daily_entry_reconciles_comments_and_relations_even_without_new_articles(monkeypatch, tmp_path):
     stages = []
     monkeypatch.setattr(sys, "argv", ["collect-column-insight.py", "--root", str(tmp_path)])
     monkeypatch.setattr(collector, "run", lambda root: stages.append(("collect", root)))
     monkeypatch.setitem(sys.modules, "column_comments", SimpleNamespace(
         sync_comments=lambda archive, **settings: stages.append(("comments", archive, settings))))
+    monkeypatch.setitem(sys.modules, "column_relations", SimpleNamespace(
+        daily_relations=lambda archive: stages.append(("relations", archive))))
     assert collector.main() == 0
-    assert stages == [("collect", tmp_path), ("comments", tmp_path / "archive", {"batch_size": 1, "workers": 2})]
+    assert stages[0] == ("collect", tmp_path)
+    assert sorted(stages[1:]) == [("comments", tmp_path / "archive", {"batch_size": 1, "workers": 2}),
+                                  ("relations", tmp_path / "archive")]

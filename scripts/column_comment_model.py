@@ -51,14 +51,14 @@ def read_evidence(post):
     raise ValueError("Article has no usable evidence")
 
 
-def codex_result(prompt):
+def codex_result(prompt, *, output_schema=OUTPUT_SCHEMA, result_key="comments"):
     from codex_cli_bin import __file__ as cli_package
 
     exe = Path(cli_package).resolve().parent / "bin" / ("codex.exe" if os.name == "nt" else "codex")
     with TemporaryDirectory(prefix="gant-column-") as temp:
         folder = Path(temp)
         schema, result = folder / "schema.json", folder / "result.json"
-        schema.write_text(json.dumps(OUTPUT_SCHEMA), encoding="utf8")
+        schema.write_text(json.dumps(output_schema), encoding="utf8")
         command = [str(exe), "exec", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check",
                    "--sandbox", "read-only", "-m", MODEL, "-c", 'model_reasoning_effort="low"',
                    "-c", "features.shell_tool=false", "-c", 'web_search="disabled"',
@@ -72,7 +72,7 @@ def codex_result(prompt):
             message = completed.stderr.decode("utf8", errors="replace")
             indicators = re.findall(r"usage.limit|rate.limit|token.expired|unauthorized|unrecognized|not.supported|model.not.found|connection.reset|timed.out|429|403|401", message, re.I)
             raise RuntimeError(f"Codex exited {completed.returncode} ({', '.join(dict.fromkeys(indicators)) or 'no response'})")
-        return json.loads(result.read_text(encoding="utf-8-sig"))["comments"]
+        return json.loads(result.read_text(encoding="utf-8-sig"))[result_key]
 
 
 def generate_comments(posts):

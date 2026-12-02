@@ -1,0 +1,107 @@
+"""Storage and retrieval regression checks for version-scoped, two-path column relationships."""
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+from uuid import uuid4
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from column_relation_retrieval import CandidateIndex
+from column_relation_store import StoreBusy, open_store
+
+
+def post(archive, pid, day, text):
+    (archive / "posts").mkdir(exist_ok=True)
+    version = hashlib.sha256(text.encode()).hexdigest()
+    fields = {"post_id": str(pid), "title": str(pid), "published_at": f"2026-01-{day:02d}T10:00:00+09:00",
+              "content_sha256": version, "content_status": "licensed_text"}
+    (archive / "posts" / f"{pid}.json").write_text(json.dumps({
+        **fields, "text": text, "license_url": "https://creativecommons.org/licenses/by/4.0/"}), encoding="utf8")
+    return fields
+
+
+def test_questions_retrieve_separately_and_drop_self_future_and_stale(tmp_path):
+    rows = [post(tmp_path, i, day, text) for i, (day, text) in enumerate([
+        (1, "비용과 판매 단가 사이의 차이를 기록했다."), (2, "수주잔고 매출인식 리드타임"),
+        (3, "비용과 판매 단가 사이의 차이를 기록했다."), (3, "리드타임 격차"),
+        (4, "수주잔고 매출인식 리드타임"), (2, "무관한 사례 하나")], 1)]
+    questions = [{"question": "적자를 불렀던 조건은 무엇인가", "keywords": "원가 압박"},
+                 {"question": "수주잔고 매출인식 리드타임", "keywords": "수주잔고 매출인식"}]
+    def semantic(question, _):
+        return [{"post_id": str(n), "source_version": rows[n - 1]["content_sha256"] if n != 6 else "f" * 64}
+                for n in [3, 4, 5, 6, 1]] if question == questions[0]["question"] else []
+    lookup = CandidateIndex(tmp_path, rows, semantic_search=semantic)
+    assert [r["post_id"] for r in lookup.find("3", questions)] == ["1", "2"]
+    assert [r["question"] for r in lookup.find("3", questions)] == [q["question"] for q in questions]
+    assert lookup.find("1", questions) == []
+    with ThreadPoolExecutor(2) as pool:
+        assert list(pool.map(lambda _: len(lookup.find("3", questions, 1)), range(2))) == [1, 1]
+
+
+def test_lexical_index_only_reads_revisions_and_semantic_failure_is_retryable(tmp_path, monkeypatch):
+    older = post(tmp_path, 1, 1, "금리 하락")
+    newer = post(tmp_path, 2, 2, "환율 상승")
+    reads = []
+    original = CandidateIndex.document
+    def track(self, pid):
+        reads.append(pid)
+        return original(self, pid)
+    monkeypatch.setattr(CandidateIndex, "document", track)
+    def offline(*_):
+        raise RuntimeError("offline")
+    CandidateIndex(tmp_path, [older, newer], semantic_search=offline)
+    assert reads == ["1", "2"]
+    reads.clear()
+    revised = post(tmp_path, 1, 1, "금리 반등")
+    lookup = CandidateIndex(tmp_path, [revised, newer], semantic_search=offline)
+    assert reads == ["1"]
+    with pytest.raises(RuntimeError, match="offline"):
+        lookup.find("2", [{"question": "과거 금리 반등의 효과", "keywords": "금리"}])
+
+
+@pytest.mark.skipif(not os.getenv("GANT_COLUMN_TEST_DSN"), reason="isolated PostgreSQL test DSN required")
+def test_postgres_decisions_survive_restart_and_export_omits_quotes_and_stale_pairs(tmp_path):
+    import psycopg
+    from psycopg import sql
+    dsn = os.environ["GANT_COLUMN_TEST_DSN"]
+    schema = "test_column_relations_" + uuid4().hex
+    p = {"tags": [{"key": "margin", "label": "원가", "evidence": "PRIVATE"}]}
+    versions = {"1": "a" * 64, "2": "b" * 64, "3": "c" * 64}
+    try:
+        with open_store(dsn, schema=schema) as writer, open_store(dsn, schema=schema) as contender:
+            with writer.lock():
+                with pytest.raises(StoreBusy), contender.lock():
+                    pass
+                writer.save_profile("1", versions["1"], p)
+                for pid, accepted in [("2", True), ("3", False)]:
+                    review = dict(accepted=accepted, reason="조건이 다름", kind="조건 비교", question="조건은?",
+                                  target_evidence="PRIVATE")
+                    writer.save_decision("1", versions["1"], pid, versions[pid], review)
+                writer.mark_complete("1", versions["1"], {pid: versions[pid] for pid in ["2", "3"]})
+        with open_store(dsn, schema=schema) as reopened:
+            assert reopened.get_decision("1", versions["1"], "3", versions["3"])["accepted"] is False
+            assert reopened.get_profile("1", versions["1"])["policy_version"]
+            assert reopened.completed_versions(versions) == {"1"}
+            public = reopened.publish(tmp_path, versions)
+            assert [r["target_id"] for r in public["edges"]] == ["2"]
+            assert "PRIVATE" not in (tmp_path / "relations-public.json").read_text(encoding="utf8")
+            with open_store(dsn, schema=schema, review_policy="new-comparison-policy") as upgraded:
+                assert upgraded.get_profile("1", versions["1"]) == reopened.get_profile("1", versions["1"])
+                assert upgraded.get_decision("1", versions["1"], "2", versions["2"]) is None
+                assert upgraded.completed_versions(versions) == set()
+                assert upgraded.publish(tmp_path, versions)["edges"] == []
+                upgraded.save_decision("1", versions["1"], "2", versions["2"], {"accepted": False})
+                upgraded.mark_complete("1", versions["1"], {"2": versions["2"]})
+            assert reopened.get_decision("1", versions["1"], "2", versions["2"])["accepted"] is True
+            versions["2"] = "f" * 64
+            assert reopened.completed_versions(versions) == set()
+            assert not reopened.publish(tmp_path, versions)["edges"]
+            reopened.mark_complete("1", versions["1"], {})
+            assert reopened.completed_versions(versions) == {"1"}
+    finally:
+        with psycopg.connect(dsn, autocommit=True) as db:
+            db.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(sql.Identifier(schema)))

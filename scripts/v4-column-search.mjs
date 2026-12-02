@@ -67,7 +67,7 @@ function tokens(text) {
   return output;
 }
 
-async function build({ root, rows, graph }) {
+async function build({ root, rows }) {
   const docs = [],
     inv = new Map(),
     lengths = [];
@@ -110,9 +110,8 @@ async function build({ root, rows, graph }) {
   function idf(postings) {
     return Math.log(1 + (n - postings.length / 2 + 0.5) / (postings.length / 2 + 0.5));
   }
-  const links = new Map(graph),
-    positions = new Map(docs.map((d, i) => [d.id, i]));
-  function search(raw, hits) {
+  const positions = new Map(docs.map((d, i) => [d.id, i]));
+  function search(raw, hits, links) {
     const q = norm(raw),
       terms = new Set(tokens(q)),
       lexical = new Float64Array(n);
@@ -176,11 +175,17 @@ async function build({ root, rows, graph }) {
 
 const find = await build(workerData);
 const cache = new Map();
-parentPort.on("message", ({ id, query, hits }) => {
+let links = new Map(workerData.graph);
+parentPort.on("message", ({ id, query, hits, graph }) => {
+  if (graph) {
+    links = new Map(graph);
+    cache.clear();
+    return;
+  }
   const key = JSON.stringify([query, hits?.map((h) => [h.post_id, h.score]) ?? null]);
   let matches = cache.get(key);
   if (!matches) {
-    matches = find(query, hits);
+    matches = find(query, hits, links);
     if (cache.size >= 96) cache.delete(cache.keys().next().value);
     cache.set(key, matches);
   }

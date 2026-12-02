@@ -376,6 +376,19 @@ def run(root):
         write(archive / "runs" / f"{run_name}.json", status)
 
 
+def enrich(archive, comments=None, relations=None):
+    from column_comments import sync_comments
+    from column_relations import daily_relations
+
+    # Both jobs read the already published archive and maintain independent checkpoints.
+    # An unavailable relation index must not prevent today's reading notes from being saved.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        comment_job = pool.submit(comments or sync_comments, archive, batch_size=1, workers=2)
+        relation_job = pool.submit(relations or daily_relations, archive)
+        for job in (comment_job, relation_job):
+            job.result()
+
+
 def main():
     import msvcrt
     parser = argparse.ArgumentParser(description=__doc__)
@@ -391,8 +404,7 @@ def main():
         except OSError:
             return 0
         run(root)
-        from column_comments import sync_comments
-        sync_comments(archive, batch_size=1, workers=2)
+        enrich(archive)
     return 0
 
 

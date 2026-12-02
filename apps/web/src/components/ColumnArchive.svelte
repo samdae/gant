@@ -12,15 +12,15 @@
   let attempt = 0;
   $: compact = !view.archive;
   $: searchValue = view.search;
-  $: load(view.search, view.archive ? (view.page - 1) * columnPageSize : skip, view.archive ? columnPageSize : 5, attempt);
+  $: load(view.search, view.tag, view.archive ? (view.page - 1) * columnPageSize : skip, view.archive ? columnPageSize : 5, attempt);
 
-  async function load(q: string, offset: number, limit: number, _attempt: number) {
+  async function load(q: string, tag: string, offset: number, limit: number, _attempt: number) {
     request?.abort();
     const controller = request = new AbortController();
     data = null;
     error = "";
     try {
-      const result = await fetchColumnList(q, offset, limit, controller.signal);
+      const result = await fetchColumnList(q, offset, limit, controller.signal, tag);
       if (!controller.signal.aborted) data = result;
     } catch (err) {
       if (!controller.signal.aborted) error = err instanceof Error ? err.message : "컬럼 목록을 불러올 수 없습니다.";
@@ -29,19 +29,20 @@
   function search(event: SubmitEvent) {
     const form = event.currentTarget as HTMLFormElement;
     const query = String(new FormData(form).get("q") || "").trim();
-    location.hash = columnHref({ archive: true, search: query });
+    location.hash = columnHref({ archive: true, tag: view.tag, search: query });
   }
   onDestroy(() => request?.abort());
 </script>
 
 <section class="archive" aria-label="컬럼 보관함">
   <header>
-    <h2>{compact ? "컬럼 보관함" : (view.search ? "검색 결과" : "전체 컬럼")}</h2>
+    <h2>{compact ? "컬럼 보관함" : view.tag ? (data?.tag?.label || view.tag) + " 컬럼" : view.search ? "검색 결과" : "전체 컬럼"}</h2>
     {#if data}<span class="column-meta">{data.total.toLocaleString("ko-KR")}편</span>{/if}
   </header>
+  {#if view.tag}<a class="remove-tag" href={columnHref({archive:true, search:view.search})}>태그 필터 해제 <WorkspaceIcon name="close" size={14} /></a>{/if}
   <form role="search" on:submit|preventDefault={search}>
     <WorkspaceIcon name="search" size={20} />
-    <input name="q" value={searchValue} type="search" maxlength="160" aria-label="컬럼 검색" placeholder="주제나 종목으로 검색" />
+    <input name="q" value={searchValue} type="search" maxlength="160" aria-label="컬럼 검색" placeholder={view.tag ? "이 태그의 글에서 검색" : "주제나 종목으로 검색"} />
     <button type="submit">검색</button>
   </form>
   {#if error}
@@ -58,9 +59,11 @@
       {/each}
     </ul>
   {:else if view.search}
-    <p class="column-state">‘{view.search}’에 해당하는 컬럼이 없습니다. <a href={columnHref({archive:true})}>전체 컬럼</a></p>
+    <p class="column-state">‘{view.search}’에 해당하는 컬럼이 없습니다. <a href={columnHref({archive:true,tag:view.tag})}>{view.tag ? "이 태그의 모든 컬럼" : "전체 컬럼"}</a></p>
   {:else if !compact && view.page > 1}
-    <p class="column-state">이 페이지에 컬럼이 없습니다. <a href={columnHref({archive:true})}>첫 페이지</a></p>
+    <p class="column-state">이 페이지에 컬럼이 없습니다. <a href={columnHref({...view,page:1})}>첫 페이지</a></p>
+  {:else if view.tag}
+    <p class="column-state">이 태그로 분류된 컬럼이 없습니다.</p>
   {:else if !compact || !skip}<p class="column-state">공개된 컬럼이 없습니다.</p>{/if}
   {#if data && compact && data.total > data.posts.length}
     <a class="archive-link" href={columnHref({archive:true})}>보관함 전체 열기 <WorkspaceIcon name="arrow" size={16} /></a>
@@ -93,5 +96,6 @@
   strong small { display:block; color:var(--fl-muted); font-size:.75rem; font-weight:500; }
   .pagination { display:flex; justify-content:center; gap:16px; align-items:center; padding-top:12px; }
   .archive-link { margin-top:6px; }
+  .remove-tag { display:inline-flex; align-items:center; gap:5px; min-height:44px; color:var(--fl-accent); font-size:.86rem; text-underline-offset:3px; }
   @media(max-width:620px) { .entries a { grid-template-columns:minmax(0,1fr) auto; gap:3px 12px; } .entries time { grid-column:1; } .entries strong { grid-column:1; } .entries a :global(svg) { grid-column:2; grid-row:1/3; } }
 </style>

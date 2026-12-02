@@ -1,6 +1,7 @@
 """Loopback multilingual E5 evidence search for the published column archive."""
 from argparse import ArgumentParser
 from contextlib import contextmanager
+from datetime import datetime
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -138,16 +139,29 @@ def store_vectors(path, version, vectors):
         temp.unlink(missing_ok=True)
 
 
-def search_vectors(snapshot, query, limit):
+def search_vectors(snapshot, query, limit, earlier_than=None):
     import numpy as np
-    ids, versions, starts, matrix = snapshot
+    ids, versions, starts, matrix = snapshot[:4]
     if not ids:
         return []
     scores = np.maximum.reduceat(matrix @ query, starts)
-    cutoff = max(.795, float(np.median(scores)) + .038, float(scores.max()) - .029)
-    eligible, = np.nonzero(scores >= cutoff)
+    eligible = np.arange(len(scores)) if earlier_than is None else np.flatnonzero(snapshot[4] < earlier_than)
+    if not len(eligible):
+        return []
+    scoped = scores[eligible]
+    cutoff = max(.795, float(np.median(scoped)) + .038, float(scoped.max()) - .029)
+    eligible = eligible[scoped >= cutoff]
     ordered = eligible[np.argsort(-scores[eligible], kind="stable")[:limit]]
-    return [{"post_id": ids[i], "source_version": versions[i], "score": float(scores[i])} for i in ordered]
+    hits = []
+    for i in ordered:
+        hit = {"post_id": ids[i], "source_version": versions[i], "score": float(scores[i])}
+        if earlier_than is not None:
+            start = starts[i]
+            end = starts[i + 1] if i + 1 < len(starts) else len(matrix)
+            hit["passage_index"] = int((matrix[start:end] @ query).argmax())
+            hit["passage_count"] = int(end - start)
+        hits.append(hit)
+    return hits
 
 
 class SearchArchive:
@@ -162,7 +176,7 @@ class SearchArchive:
     def report(self, **changes):
         self.status = dict(self.status, **changes)
 
-    def expose(self, entries, total):
+    def expose(self, entries, total, dates):
         import numpy as np
         ids = list(entries)
         versions = [entry[0] for entry in entries.values()]
@@ -170,13 +184,15 @@ class SearchArchive:
         starts = np.cumsum([0] + [len(v) for v in vectors[:-1]], dtype=np.intp)
         matrix = (np.concatenate(vectors).astype(np.float32) if vectors
                   else np.empty((0, DIMENSIONS), dtype=np.float32))
-        self.snapshot = ids, versions, starts, matrix
+        self.snapshot = ids, versions, starts, matrix, np.array([dates[pid] for pid in ids])
         self.report(indexed=len(ids), total=total, remaining=total - len(ids), passages=len(matrix))
 
     def refresh(self):
         index = json.loads((self.archive / "index.json").read_text(encoding="utf-8"))
         entries, missing, seen = {}, [], set()
         rows = index["posts"]
+        dates = {r["post_id"]: datetime.fromisoformat(r["published_at"]).timestamp()
+                 if r.get("published_at") else float("nan") for r in rows}
         if len(rows) != index["total"]:
             raise ValueError("Archive index count mismatch")
         for row in rows:
@@ -190,7 +206,7 @@ class SearchArchive:
                 missing.append((pid, version))
             else:
                 entries[pid] = version, vec
-        self.expose(entries, len(rows))
+        self.expose(entries, len(rows), dates)
         self.report(phase="indexing" if missing else "ready", error=None)
         last_view = time.monotonic()
         for start in range(0, len(missing), 12):
@@ -205,10 +221,10 @@ class SearchArchive:
                 store_vectors(self.cache / f"{pid}.npz", version, vec)
                 entries[pid] = version, vec
             if not self.snapshot[0] or time.monotonic() - last_view >= 8:
-                self.expose(entries, len(rows))
+                self.expose(entries, len(rows), dates)
                 last_view = time.monotonic()
         if missing:
-            self.expose(entries, len(rows))
+            self.expose(entries, len(rows), dates)
         self.report(phase="ready", error=None)
 
     def watch(self, model_path):
@@ -235,7 +251,7 @@ class SearchArchive:
                 self.report(phase="error", error=f"{type(exc).__name__}: {str(exc)[:240]}")
             time.sleep(15)
 
-    def search(self, query, limit):
+    def search(self, query, limit, before=None):
         query = " ".join(unicodedata.normalize("NFKC", query).split())
         terms = "".join(letter for letter in query.casefold() if letter.isalnum())
         if not terms or (len(terms) >= 5 and len(set(terms)) == 1):
@@ -243,6 +259,15 @@ class SearchArchive:
         snapshot = self.snapshot
         if self.encoder is None or snapshot is None or not snapshot[0]:
             raise RuntimeError("Semantic index is warming up")
+        if before:
+            pid, version = before
+            if self.status["phase"] != "ready" or pid not in snapshot[0]:
+                raise RuntimeError("Versioned index is warming up")
+            location = snapshot[0].index(pid)
+            if snapshot[1][location] != version:
+                raise RuntimeError("Source revision not yet indexed")
+            hits = search_vectors(snapshot, self.encoder.query(query), limit, snapshot[4][location])
+            return {"model": MODEL, "before_post_id": pid, "before_version": version, "hits": hits}
         return {"model": MODEL, "hits": search_vectors(snapshot, self.encoder.query(query), limit)}
 
 
@@ -302,12 +327,18 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError()
             args = json.loads(self.rfile.read(length))
             query, limit = args["query"].strip(), args.get("limit", 24)
+            before = None
+            if "before_post_id" in args or "before_version" in args:
+                pid, version = args["before_post_id"], args["before_version"]
+                if not re.fullmatch(r"[0-9]{1,20}", pid) or not re.fullmatch(r"[a-f0-9]{64}", version):
+                    raise ValueError()
+                before = (pid, version)
             if not 1 <= len(query) <= 200 or type(limit) is not int or not 1 <= limit <= 64:
                 raise ValueError()
         except (ValueError, TypeError, AttributeError, KeyError):
             return self.respond(400, {"error": "invalid search"})
         try:
-            result = self.server.archive.search(query, limit)
+            result = self.server.archive.search(query, limit, before)
         except RuntimeError:
             return self.respond(503, {"error": "semantic search temporarily unavailable"})
         self.respond(200, result)

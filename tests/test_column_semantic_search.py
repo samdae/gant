@@ -114,3 +114,12 @@ def test_http_contract_checks_limits_origin_and_readiness(tmp_path):
         server.shutdown()
         server.server_close()
         thread.join(2)
+
+
+def test_scoped_search_filters_same_day_and_future_before_ranking():
+    scores = np.array([[.94], [.79], [.99], [.98], [1.0]], dtype=np.float32)
+    ids = ["older", "noise", "equal", "future", "other"]
+    snapshot = (ids, ["v"] * len(ids), np.arange(len(ids)), scores, np.array([1., 2., 3., 4., 5.]))
+    hits = search.search_vectors(snapshot, np.array([1.], dtype=np.float32), limit=1, earlier_than=3.)
+    assert [(row["post_id"], row["passage_index"], row["passage_count"]) for row in hits] == [("older", 0, 1)]
+    assert search.search_vectors(snapshot, np.array([1.], dtype=np.float32), limit=1, earlier_than=1.) == []

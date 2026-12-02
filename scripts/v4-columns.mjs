@@ -13,6 +13,8 @@ const hashPattern = /^[a-f0-9]{64}$/;
 const licenses =
   /^https:\/\/creativecommons\.org\/licenses\/by(?:-(?:nc-nd|nc-sa|nc|nd|sa))?\/\d\.\d\/(?:[a-z]{2}\/)?$/;
 const bases = new Set(["full_text", "summary", "excerpt", "title"]);
+const tagKey = /^[\p{L}\p{N}]{1,48}$/u;
+const verifiedKinds = new Set(["조건 비교", "반례", "후속 검증", "원인 보완"]);
 const nonempty = (s) => typeof s === "string" && !!s.trim();
 async function json(file) {
   return JSON.parse(await readFile(file, "utf8"));
@@ -142,7 +144,63 @@ function addEdge(graph, from, to, reason, kind) {
   if (!graph.get(from).has(to)) graph.get(from).set(to, { reason, kind });
 }
 
-async function directory(file, curatedFile) {
+async function fileSignature(file, optional = false) {
+  try {
+    const info = await stat(file, { bigint: true });
+    return [info.ino, info.size, info.mtimeNs, info.ctimeNs].join("-");
+  } catch (err) {
+    if (optional && err.code === "ENOENT") return "";
+    throw err;
+  }
+}
+
+function editorialText(value, max) {
+  return nonempty(value) && value.length <= max && !explicitProcedure.test(value);
+}
+
+async function addPublishedRelations(file, byId, graph) {
+  const tags = new Map(), topics = new Map();
+  let snapshot;
+  try {
+    snapshot = await json(file);
+  } catch (err) {
+    if (err.code === "ENOENT" || err instanceof SyntaxError) return { tags, topics };
+    throw err;
+  }
+  for (const [id, profile] of Object.entries(snapshot?.articles || {})) {
+    const row = byId.get(id);
+    if (!row || row.content_sha256 !== profile?.version || !Array.isArray(profile.tags)) continue;
+    const local = [];
+    for (const tag of profile.tags) {
+      if (typeof tag?.key !== "string" || !tagKey.test(tag.key) || !editorialText(tag.label, 60)) continue;
+      if (local.some(t => t.key === tag.key)) continue;
+      let topic = topics.get(tag.key);
+      if (!topic) {
+        topic = { tag: { key: tag.key, label: tag.label }, ids: new Set() };
+        topics.set(tag.key, topic);
+      }
+      topic.ids.add(id);
+      local.push(topic.tag);
+    }
+    tags.set(id, local);
+  }
+  for (const edge of Array.isArray(snapshot?.edges) ? snapshot.edges : []) {
+    const source = byId.get(edge?.source_id), target = byId.get(edge?.target_id);
+    if (!source || !target || Date.parse(source.published_at) <= Date.parse(target.published_at) ||
+        source.content_sha256 !== edge.source_version || target.content_sha256 !== edge.target_version ||
+        !verifiedKinds.has(edge.kind) || !editorialText(edge.question, 600) || !editorialText(edge.reason, 1000)) continue;
+    for (const [from, to, direction] of [
+      [source.post_id, target.post_id, "outgoing"], [target.post_id, source.post_id, "incoming"],
+    ]) {
+      addEdge(graph, from, to, edge.reason, "질문 검증");
+      const saved = graph.get(from).get(to);
+      saved.verification ??= { direction, kind: edge.kind, question: edge.question, reason: edge.reason };
+    }
+  }
+  return { tags, topics };
+}
+
+async function directory(file, curatedFile, relationsFile) {
   const data = await json(file);
   if (data.blog_id !== blog || !Array.isArray(data.posts) || data.total !== data.posts.length)
     throw Error("Incomplete column directory");
@@ -195,7 +253,7 @@ async function directory(file, curatedFile) {
     addEdge(graph, a, b, edge.reason, "근거 비교");
     addEdge(graph, b, a, edge.reason, "근거 비교");
   }
-  return { rows, byId, graph };
+  return { rows, byId, graph, ...await addPublishedRelations(relationsFile, byId, graph) };
 }
 
 async function denseHits(url, query, compatible) {
@@ -229,13 +287,17 @@ async function denseHits(url, query, compatible) {
   }
 }
 
+function neighborsOf(graph) {
+  return [...graph].map(([id, edges]) => [id, [...edges.keys()]]);
+}
+
 function searchClient(root, rows, graph, semanticUrl) {
   const compatible = new Map(rows.map((r) => [r.post_id, r.content_sha256]));
   const worker = new Worker(new URL("./v4-column-search.mjs", import.meta.url), {
     workerData: {
       root,
       rows: rows.map((r) => ({ ...brief(r), content_sha256: r.content_sha256 })),
-      graph: [...graph].map(([id, edges]) => [id, [...edges.keys()]]),
+      graph: neighborsOf(graph),
     },
   });
   const waiting = new Map();
@@ -256,6 +318,9 @@ function searchClient(root, rows, graph, semanticUrl) {
   return {
     get closed() {
       return closed;
+    },
+    updateGraph(graph) {
+      worker.postMessage({ graph: neighborsOf(graph) });
     },
     async find(query) {
       const hits = await denseHits(semanticUrl, query, compatible);
@@ -292,18 +357,26 @@ export function columnsMiddleware(options = {}) {
     options.semanticUrl === undefined ? "http://127.0.0.1:18743/search" : options.semanticUrl;
   const file = join(root, "index.json");
   const curatedFile = options.curatedFile || resolve(root, "../2026-12-02/search-preview/graph.json");
-  let cached, key, reading, search;
+  const relationsFile = join(root, "relations-public.json");
+  let cached, key, indexKey, reading, search;
   async function snapshot() {
-    const info = await stat(file, { bigint: true });
-    const signature = [info.ino, info.size, info.mtimeNs, info.ctimeNs].join("-");
+    const [indexStamp, curatedStamp, relationsStamp] = await Promise.all([
+      fileSignature(file), fileSignature(curatedFile, true), fileSignature(relationsFile, true),
+    ]);
+    const signature = [indexStamp, curatedStamp, relationsStamp].join("/");
     if (key === signature && cached) return cached;
     if (reading) {
       await reading;
       return snapshot();
     }
-    reading = directory(file, curatedFile).then((result) => {
-      search?.close();
-      search = null;
+    reading = directory(file, curatedFile, relationsFile).then((result) => {
+      if (indexKey !== indexStamp) {
+        search?.close();
+        search = null;
+      } else if (search && !search.closed) {
+        search.updateGraph(result.graph);
+      }
+      indexKey = indexStamp;
       cached = result;
       key = signature;
       return result;
@@ -332,6 +405,7 @@ export function columnsMiddleware(options = {}) {
     const offset = numberParam(params, "offset", 0, 0, 99_999_999);
     const limit = numberParam(params, "limit", 25, 1, 100);
     const query = (params.get("q") || "").trim();
+    const tag = params.get("tag");
     const day = params.get("day");
     const daily = params.get("daily");
     if (
@@ -344,11 +418,12 @@ export function columnsMiddleware(options = {}) {
           (!/^\d{4}-\d\d-\d\d$/.test(day) ||
             !Number.isFinite(Date.parse(day)) ||
             new Date(day).toISOString().slice(0, 10) !== day)) ||
-        (query && (daily || day)))
+        (tag !== null && !tagKey.test(tag)) ||
+        ((tag || query) && (daily || day)))
     )
       return send(400, { error: "invalid_filter" });
     try {
-      const { rows, byId, graph } = await snapshot();
+      const { rows, byId, graph, tags, topics } = await snapshot();
       if (suffix) {
         const row = byId.get(suffix.slice(1));
         if (!row) return send(404, { error: "not_found" });
@@ -361,7 +436,7 @@ export function columnsMiddleware(options = {}) {
         const at = Date.parse(row.published_at);
         const related = neighbors.filter((n) => Date.parse(n.published_at) < at);
         const later_related = neighbors.filter((n) => Date.parse(n.published_at) >= at);
-        return send(200, { ...result, comment: await readComment(root, doc, byId), related, later_related });
+        return send(200, { ...result, tags: tags.get(row.post_id) || [], comment: await readComment(root, doc, byId), related, later_related });
       }
       if (daily || day) {
         const selectedDay = day || (rows.length ? kstDay(rows[0]) : null);
@@ -382,19 +457,24 @@ export function columnsMiddleware(options = {}) {
         );
         return send(200, { day: selectedDay, total: selected.length, posts });
       }
+      const topic = topics.get(tag);
+      if (tag && !topic) return send(200, { total: 0, offset, limit, tag: null, posts: [] });
+      const tagField = topic ? { tag: topic.tag } : {};
       if (query && rows.length) {
         if (!search || search.closed) search = searchClient(root, rows, graph, semanticUrl);
-        const matches = await search.find(query);
+        let matches = await search.find(query);
+        if (topic) matches = matches.filter(({ id }) => topic.ids.has(id));
         const posts = matches
           .slice(offset, offset + limit)
           .map(({ id, channels }) => ({ ...brief(byId.get(id)), channels }));
-        return send(200, { total: matches.length, offset, limit, posts });
+        return send(200, { total: matches.length, offset, limit, ...tagField, posts });
       }
+      const selected = topic ? rows.filter(row => topic.ids.has(row.post_id)) : rows;
       return send(200, {
-        total: rows.length,
+        total: selected.length, ...tagField,
         offset,
         limit,
-        posts: rows.slice(offset, offset + limit).map(brief),
+        posts: selected.slice(offset, offset + limit).map(brief),
       });
     } catch (err) {
       if (err.code !== "ENOENT") console.error("Column archive:", err.message);

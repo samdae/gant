@@ -2,6 +2,7 @@ import { publicJson } from "./api/publicReads";
 
 export const columnPageSize = 20;
 
+export type ColumnTag = { key: string; label: string };
 export type ColumnRow = {
   post_id: string;
   title: string;
@@ -19,9 +20,12 @@ export type ColumnComment = {
   model: string;
 };
 export type DailyRow = ColumnRow & Partial<Pick<ColumnComment, "summary" | "takeaway" | "watch" | "basis">>;
-export type ColumnList = { total: number; posts: ColumnRow[]; offset: number; limit: number };
+export type ColumnList = { total: number; posts: ColumnRow[]; offset: number; limit: number; tag?: ColumnTag | null };
 export type DailyColumns = { total: number; posts: DailyRow[]; day: string };
-type RelatedColumn = { post_id: string; title: string; published_at: string; reason: string };
+type RelatedColumn = {
+  post_id: string; title: string; published_at: string; reason: string; kind: string;
+  verification?: { question: string; reason: string; kind: string; direction: "outgoing" | "incoming" };
+};
 export type ColumnDetail = ColumnRow & {
   author: string;
   url?: string;
@@ -30,20 +34,23 @@ export type ColumnDetail = ColumnRow & {
   preview?: string;
   summary_ko?: string;
   comment: ColumnComment | null;
+  tags?: ColumnTag[];
   related: RelatedColumn[];
   later_related?: RelatedColumn[];
 };
 
-export type ColumnLocation = { search: string; page: number; day: string; archive: boolean };
+export type ColumnLocation = { search: string; tag: string; page: number; day: string; archive: boolean };
 export function columnLocation(raw: string): ColumnLocation {
   const query = new URLSearchParams(raw);
   const value = query.get("page") || "";
   const page = /^\d{1,6}$/.test(value) ? Math.max(1, Number(value)) : 1;
   const day = query.get("day") || "";
+  const tag = query.get("tag") || "";
   return {
     search: (query.get("q") || "").trim().slice(0, 160),
+    tag: /^[\p{L}\p{N}]{1,48}$/u.test(tag) ? tag : "",
     page, day: /^\d{4}-\d\d-\d\d$/.test(day) ? day : "",
-    archive: query.get("view") === "archive" || Boolean(query.get("q")?.trim()) || page > 1,
+    archive: query.get("view") === "archive" || Boolean(query.get("q")?.trim()) || Boolean(tag) || page > 1,
   };
 }
 
@@ -51,6 +58,7 @@ export function columnHref(view?: Partial<ColumnLocation>, id?: string, tab?: st
   const query = new URLSearchParams();
   if (view?.archive) query.set("view", "archive");
   if (view?.search) query.set("q", view.search);
+  if (view?.tag) query.set("tag", view.tag);
   if (view?.page && view.page > 1) query.set("page", String(view.page));
   if (view?.day && !view?.archive) query.set("day", view.day);
   if (id && tab && tab !== "comment") query.set("tab", tab);
@@ -62,9 +70,10 @@ export function fetchDailyColumns(day: string, signal?: AbortSignal) {
   const query = new URLSearchParams(day ? {day} : {daily: "1"});
   return publicJson<DailyColumns>(base + "?" + query, {signal, errorMessage: "데일리 컬럼을 불러올 수 없습니다."});
 }
-export function fetchColumnList(search: string, offset: number, limit: number, signal?: AbortSignal) {
+export function fetchColumnList(search: string, offset: number, limit: number, signal?: AbortSignal, tag = "") {
   const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
   if (search) query.set("q", search);
+  if (tag) query.set("tag", tag);
   return publicJson<ColumnList>(base + "?" + query, {signal, errorMessage: "컬럼 목록을 불러올 수 없습니다."});
 }
 export function fetchColumn(id: string, signal?: AbortSignal) {

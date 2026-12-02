@@ -144,7 +144,7 @@ uv run --no-project --with playwright scripts/check-v4-segment-layout.py https:/
 
 ## 컬럼인사이트 수집
 
-Windows 작업 스케줄러의 `TradingAgents Column Insight Daily`가 매일 08:30(이 PC의 한국시간)에 네이버 블로그 `ranto28`의 전체 공개 목록을 확인한다. Forecast Lab의 Python 환경에서 `pythonw.exe`로 실행한다. 이 작업은 파일만 쓰며 종목 분석이나 가상매매를 실행하지 않는다.
+Windows 작업 스케줄러의 `TradingAgents Column Insight Daily`가 매일 08:30(이 PC의 한국시간)에 네이버 블로그 `ranto28`의 전체 공개 목록을 확인한다. Forecast Lab의 Python 환경에서 `pythonw.exe`로 실행한다. 글과 코멘트는 파일로 보관하고, 태그와 글 사이의 검증 결과는 기존 PostgreSQL 연구 DB에 저장한다. 종목 분석과 가상매매는 별도 작업에서 실행한다.
 
 - 등록 계정은 `samda`이며 Windows 로그인 세션에서 동작한다. PC를 꺼 두어 놓친 일정은 로그인 후 작업 스케줄러가 보충한다. 화면을 잠근 동안에도 실행할 수 있다.
 - 저장소는 `C:\Users\samda\dev\TradingAgents-research-data\mer-blog\archive`다. `index.json`은 마지막으로 전체 대조를 마친 공개 글 목록이고, `posts\<글 ID>.json`은 개별 글이다. `published_at`은 원문 발행 시각, `first_collected_at`과 `checked_at`은 이 PC의 수집·재확인 시각이다.
@@ -173,3 +173,21 @@ Start-ScheduledTask -TaskName 'TradingAgents Column Insight Daily'
 Get-ScheduledTaskInfo -TaskName 'TradingAgents Column Insight Daily'
 Get-Content "$env:USERPROFILE\dev\TradingAgents-research-data\mer-blog\archive\status.json" -Encoding utf8
 ```
+
+### 핵심 태그와 질문을 통한 함께 읽기
+
+일일 수집기가 완성 목록을 게시하면 코멘트와 관계 분석을 각각 실행한다. 관계 분석은 변경된 글을 우선 처리한다. 글마다 핵심 태그를 최대 3개, 근거를 더 찾아볼 질문을 최대 2개 추출한다. 글 내용이 충분하지 않으면 태그나 질문이 없을 수 있다. 질문마다 BM25와 다국어 E5에서 당시 이미 발행된 글을 찾고, 전체 후보를 최대 5편으로 제한한다. 별도 Codex 호출이 질문에 답하는 구체적인 근거를 심사한다. 양쪽 인용이 실제 제공 문단에서 확인되어야 승인할 수 있다.
+
+기존 v3 연구 PostgreSQL의 `gant_column` 스키마에 글 버전별 추출 결과, 핵심 태그, 글 쌍별 승인·거절을 보관한다. 연결에는 Windows 사용자 설정 `%LOCALAPPDATA%\TradingAgentsV3\lab.env`의 `FORECAST_LAB_DSN`을 사용한다. 별도 환경에서는 `GANT_COLUMN_RELATIONS_DSN`으로 대상 연구 DB를 지정할 수 있다. 공개 뷰어는 작성자가 원자적으로 게시한 `archive\relations-public.json`을 읽는다. 이 파일에는 글 ID·버전, 태그, 승인한 질문·유형·연결 이유만 들어간다. 보관함의 `?tag=<key>`는 같은 태그의 글을 조회한다. 태그 공유만으로 검색 그래프에 간선을 만들지 않는다.
+
+최초 과거 글 처리와 중단 후 재개는 아래와 같이 실행한다. `--post-id <글 ID>`를 반복해서 특정 글만 확인할 수 있다. 동일 글 버전·후보 버전에 대한 저장된 거절도 재사용한다. 의미 검색은 발행 시점 이전 후보를 고르므로, 해당 버전의 전체 색인이 준비돼 있어야 한다.
+
+```powershell
+$py = (Resolve-Path ..\TradingAgents-ForecastLab\.venv\Scripts\python.exe).Path
+$archive = (Resolve-Path ..\TradingAgents-research-data\mer-blog\archive).Path
+Invoke-RestMethod http://127.0.0.1:18743/ready
+& $py .\scripts\column_relations.py --archive $archive --workers 4 --batch-size 3
+Get-Content "$archive\relations-status.json" -Encoding utf8
+```
+
+`total`, `ready`, `remaining`은 현재 보관함의 전체·검토 완료·미완료 글 수다. `processed`는 이번 실행에서 마친 글 수다. 검토 결과 추천이 0건인 글도 완료에 포함된다. 실패 시 `errors`의 글 ID와 오류를 확인한 뒤 위 명령으로 이어서 실행한다. 한 시점에 한 작성자만 실행되도록 DB에서 잠근다. 검토 기준은 `policy_version`에 기록한다. 복구 시 원문 보관함과 연구 DB의 같은 시점 백업을 사용하고, 원문 목록과 버전이 맞는 공개 파일을 다시 게시한다.
