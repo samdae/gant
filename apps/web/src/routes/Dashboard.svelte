@@ -230,7 +230,7 @@
     {/if}
       </div>
     {/if}
-    {#if isV4Viewer && $viewMode === "analysis"}<DashboardColumns />{/if}
+    {#if isV4Viewer}<DashboardColumns />{/if}
     {#if quietAccount}
       <section class="quiet-account">
         <header><h3>보유·거래 현황</h3><a href="#/positions">포지션 명세</a></header>

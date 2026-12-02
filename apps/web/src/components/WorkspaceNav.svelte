@@ -2,7 +2,7 @@
   import { onMount, tick } from "svelte";
   import { location } from "svelte-spa-router";
   import { currentPage } from "../lib/workspaceNavigation";
-  import { isPublicViewer } from "../lib/workspace";
+  import { isPublicViewer, isV4Viewer } from "../lib/workspace";
   import WorkspaceRail from "./WorkspaceRail.svelte";
   import WorkspaceIcon from "./WorkspaceIcon.svelte";
   import GantMark from "./GantMark.svelte";
@@ -18,6 +18,8 @@
       icon: "portfolio",
     },
   ];
+  const columnTab = { href: "/columns", label: "컬럼인사이트" };
+  const desktopTabs = [tabs[2], tabs[1], ...(isV4Viewer ? [columnTab] : []), tabs[0], tabs[3]];
   let dialog: HTMLDialogElement;
   export let denseControls = false;
   let opener: HTMLButtonElement;
@@ -25,8 +27,9 @@
   let viaLink = false;
   let closeTimer: number | undefined;
   $: context = currentPage($location);
-  $: activeTab = tabs.find((tab) => tab.href === context.page.route)
-    ?? tabs.find((tab) => tab.group === context.section.name);
+  $: onColumns = isV4Viewer && context.page.route === columnTab.href;
+  $: activeTab = onColumns ? undefined : (tabs.find((tab) => tab.href === context.page.route)
+    ?? tabs.find((tab) => tab.group === context.section.name));
 
   // Move the rim reflection within the glass, without moving text or blurring the page.
   function glassRim(node: HTMLElement) {
@@ -217,15 +220,20 @@
 </script>
 
 <header class="context-bar">
-  <div class="context-inner" class:dense={denseControls}>
+  <div class="context-inner" class:dense={denseControls} class:with-columns={isV4Viewer}>
     <a href="#/dashboard" class="mobile-brand" aria-label="GANT 대시보드">
       <GantMark size={32} /><b>GANT</b>
     </a>
     <nav class="desk-tabs" aria-label="주 탐색">
-      {#each [tabs[2], tabs[1], tabs[0], tabs[3]] as tab}
-        <a href={"#" + tab.href} aria-current={tab === activeTab ? "location" : undefined}>{tab.label}</a>
+      {#each desktopTabs as tab}
+        <a href={"#" + tab.href} aria-current={tab === (onColumns ? columnTab : activeTab) ? "location" : undefined}>{tab.label}</a>
       {/each}
     </nav>
+    {#if isV4Viewer}
+      <a class="phone-columns" href={"#" + columnTab.href} aria-current={onColumns ? "location" : undefined}>
+        <WorkspaceIcon name="columns" size={16} /><span>{columnTab.label}</span>
+      </a>
+    {/if}
     <div class="actions"><slot /></div>
     <div class="access" title={isPublicViewer ? "공개 열람" : "운영 콘솔"}>
       {#if isPublicViewer}<i class="public-lamp" aria-hidden="true"
@@ -238,7 +246,7 @@
     </button>
   </div>
 </header>
-<nav class="phone-tabs" use:glassRim style:--tab-index={open || !activeTab ? 4 : tabs.indexOf(activeTab)} aria-label="모바일 주 탐색">
+<nav class="phone-tabs" class:off-dock={onColumns && !open} use:glassRim style:--tab-index={open || !activeTab ? 4 : tabs.indexOf(activeTab)} aria-label="모바일 주 탐색">
   {#each tabs as tab}<a
       href={"#" + tab.href}
       aria-current={!open && tab === activeTab ? "location" : undefined}
@@ -249,7 +257,7 @@
     aria-controls="workspace-drawer"
     aria-expanded={open}
     aria-label="전체 메뉴 열기"
-    class:active={open || !activeTab}
+    class:active={open || (!onColumns && !activeTab)}
     on:click={showMenu}
     ><WorkspaceIcon name="menu" size={21} /><span>전체 메뉴</span></button
   >
@@ -304,7 +312,7 @@
     padding:0 12px; gap:7px; min-height:42px; cursor:pointer; font:650 .8rem var(--fl-font);
     color:var(--fl-ink); background:var(--fl-surface); border:1px solid var(--fl-line); border-radius:12px;
   }
-  .phone-tabs { display:none; }
+  .phone-tabs,.phone-columns { display:none; }
   dialog { border:1px solid var(--fl-glass-edge); box-shadow:var(--fl-glass-shadow); -webkit-backdrop-filter:var(--fl-glass-blur); backdrop-filter:var(--fl-glass-blur); }
   dialog {
     position: fixed;
@@ -335,6 +343,15 @@
     .context-inner { min-height:57px; padding-block: max(5px,env(safe-area-inset-top)) 5px; gap:10px; }
     .mobile-brand { gap:7px; }
     .mobile-brand b { font-size:20px; }
+    .phone-columns {
+      display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:none;
+      min-height:44px; padding-inline:7px; white-space:nowrap; color:var(--fl-ink);
+      font-size:.85rem; font-weight:650; text-decoration:none;
+    }
+    .phone-columns :global(svg),.phone-columns:hover,.phone-columns[aria-current] { color:var(--fl-accent); }
+    .phone-columns[aria-current] span { text-decoration:underline; text-underline-offset:5px; }
+    .phone-columns:focus-visible { outline:2px solid var(--fl-accent); outline-offset:-2px; border-radius:5px; }
+    .phone-tabs.off-dock::before { visibility:hidden; }
     .phone-tabs {
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -406,6 +423,27 @@
   }
   @media (max-width: 370px) {
     .context-inner.dense .mobile-brand b { display: none; }
+  }
+  @media (max-width: 430px) {
+    .with-columns .actions:not(:empty) + .access span {
+      position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+      overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+    }
+    .with-columns.dense { flex-wrap:wrap; row-gap:0; }
+    .with-columns.dense .actions { order:3; }
+    .with-columns.dense .access { margin-left:0; }
+    .with-columns.dense .phone-columns { margin-left:auto; }
+  }
+  @media (max-width: 370px) {
+    .with-columns.dense { display:grid; grid-template-columns:minmax(0,1fr) auto auto; }
+    .with-columns.dense .mobile-brand b { display:inline; }
+    .with-columns.dense .actions { grid-column:1/-1; margin-inline:0; }
+    .with-columns.dense .actions :global(.work-controls) { justify-content:flex-end; }
+  }
+  @media (min-width:901px) and (max-width:1100px) {
+    .with-columns { gap:8px; }
+    .with-columns .desk-tabs a { padding-inline:8px; }
+    .with-columns .actions :global(.control-field > span),.with-columns.dense .access span { display:none; }
   }
   @media (hover: hover) and (prefers-reduced-motion: no-preference) and (prefers-contrast: no-preference) {
     @supports (mask-composite: exclude) {

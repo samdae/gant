@@ -79,6 +79,13 @@ class IntegratedPublicViewerTests(unittest.TestCase):
               const menu=document.querySelector(mobile ? '.phone-tabs button' : '.desktop-menu');
               check(menu.getBoundingClientRect().width>0 && (document.querySelector('.desk-tabs').getBoundingClientRect().width > 0) === !mobile,'responsive task navigation');
               const drawer=document.getElementById('workspace-drawer');
+              if(document.documentElement.classList.contains('gant-v4')) {
+                const links=[...document.querySelectorAll('.context-bar a[href="#/columns"]')].filter(a=>a.getClientRects().length);
+                check(!drawer.open && links.length===1 && links[0].textContent.trim()==='컬럼인사이트',
+                  'one visible named column entry on report landing');
+                const dock=[...document.querySelectorAll('.phone-tabs > :is(a,button)')];
+                check(dock.length===5 && dock[2].hash==='#/dashboard','five mobile destinations with centered dashboard');
+              }
               menu.click();
               await wait(()=>drawer.open && !indicator.classList.contains('visible'));
               drawer.querySelector('button').click();
@@ -92,6 +99,14 @@ class IntegratedPublicViewerTests(unittest.TestCase):
               document.querySelector('.access').textContent.trim()==='공개 열람', 'visible public access status');
             check(document.querySelector('.phone-tabs a[href="#/research"]'), 'research tab retained');
             check(!document.querySelector('#workspace-drawer a[href="#/auth"]'),'admin menu');
+            if(document.documentElement.classList.contains('gant-v4')) {
+              const link=[...document.querySelectorAll('.context-bar a[href="#/columns"]')].find(a=>a.getClientRects().length);
+              link.click();
+              await wait(()=>location.hash==='#/columns' && link.hasAttribute('aria-current'));
+              await visit('#/columns/123',()=>document.querySelector('.column-page.reader'));
+              check(link.hasAttribute('aria-current') && !document.querySelector('.phone-tabs [aria-current]'),
+                'article retains column destination without highlighting reports in the dock');
+            }
             await visit('#/research/29',()=>document.querySelector('.evidence h2')?.textContent.includes('삼성전자'));
             check(document.querySelector('.headline').textContent.includes('61.0%'),'published probability');
             await wait(()=>document.querySelectorAll('.register a').length===3);
@@ -141,7 +156,7 @@ class IntegratedPublicViewerTests(unittest.TestCase):
             const slider=document.querySelector('.chart .pointer');
             slider.value='0';slider.dispatchEvent(new Event('input',{bubbles:true}));await Promise.resolve();
             check(slider.getAttribute('aria-valuetext').includes('2026-10-28') && slider.getAttribute('aria-valuetext').includes('74,000원'), 'interactive dated close');
-            const chart=document.querySelector('.chart'), candle=[...chart.querySelectorAll('.type button')].find(x=>x.textContent.includes('캔들'));
+            const chart=document.querySelector('.chart'), candle=[...chart.querySelectorAll('[role="group"][aria-label="시세 표시 방식"] button')].find(x=>x.textContent.includes('캔들'));
             candle.click();await Promise.resolve();
             check(chart.querySelectorAll('g.candle').length===1 && chart.querySelectorAll('.volume-bar').length===1 &&
               chart.querySelector('.bar-values').textContent.includes('12,345주'), 'frozen OHLC and actual volume only');
@@ -197,7 +212,7 @@ class IntegratedPublicViewerTests(unittest.TestCase):
               !document.querySelector('.sources a[href="https://example.org/update"]'), 'a new case starts with source previews');
             check(!document.querySelector('.range-summary'),'single probability has no range');
             await visit('#/research/27',()=>document.querySelector('.sources')?.textContent.includes('당시 수집 기록이 없습니다.'));
-            check(!document.querySelector('.range-summary') && !document.querySelector('.news') && document.querySelector('.chart .type button:disabled') && document.querySelector('.chart').textContent.includes('종가'), 'genuine empty source and chart');
+            check(!document.querySelector('.range-summary') && !document.querySelector('.news') && document.querySelector('.chart [role="group"][aria-label="시세 표시 방식"] button:disabled') && document.querySelector('.chart').textContent.includes('종가'), 'genuine empty source and chart');
             await visit('#/observe',()=>[...document.querySelectorAll('h2')].some(el=>el.textContent.includes('관측 현황')));
             await visit('#/results',()=>[...document.querySelectorAll('h2')].some(el=>el.textContent.includes('예측 성과')));
             await visit('#/schedules',()=>document.querySelector('main a[href="#/schedules/spy"]'));
