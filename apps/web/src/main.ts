@@ -4,6 +4,7 @@ import "./styles/console-workspace.css";
 import "./styles/folio-workspace.css";
 import "./styles/application-controls.css";
 import "./styles/v4-theme.css";
+import "./styles/columns.css";
 import App from "./App.svelte";
 
 import { isForecastLab } from "./lib/workspace";

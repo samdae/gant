@@ -2,6 +2,10 @@
   export let name: string;
   export let size = 19;
   const paths: Record<string, string> = {
+    columns: "M3 5.5c3-1 6.5-.5 9 1.5 2.5-2 6-2.5 9-1.5v13c-3-1-6.5-.5-9 1.5-2.5-2-6-2.5-9-1.5z M12 7v13",
+    search: "M21 21l-5-5 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0",
+    arrow: "M4 12h15m-6-6 6 6-6 6",
+    back: "M20 12H5m6-6-6 6 6 6",
     research: "M3 4h7l2 2h9v14h-9l-2-2H3z M7 9h3m-3 4h5",
     results: "M4 4v16h16 M8 16v-4m5 4V7m5 9v-6",
     observe:

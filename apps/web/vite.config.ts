@@ -15,6 +15,7 @@ export default defineConfig(({ mode }) => {
   const installAsset = (name: string) => readFileSync(name === "gant-sw.js" ?
     new URL("./lab-pwa/gant-sw.js", import.meta.url) : new URL(name, folder));
   const previewApi = {
+    "/v4/data/columns": "http://127.0.0.1:8035",
     "/api/": "http://127.0.0.1:8025",
     "/workspace-api/": "http://127.0.0.1:8025",
     "/public-api/": "http://127.0.0.1:8025",

@@ -4,6 +4,8 @@
   import AppHeader from "./components/AppHeader.svelte";
   import BottomNav from "./components/BottomNav.svelte";
   import Dashboard from "./routes/Dashboard.svelte";
+  import Columns from "./routes/Columns.svelte";
+  import ColumnDetail from "./routes/ColumnDetail.svelte";
   import Positions from "./routes/Positions.svelte";
   import Schedules from "./routes/Schedules.svelte";
   import ScheduleDetail from "./routes/ScheduleDetail.svelte";
@@ -25,9 +27,10 @@
   import Portfolio from "./routes/Portfolio.svelte";
   import WorkspaceNav from "./components/WorkspaceNav.svelte";
   import ViewportProgress from "./components/ViewportProgress.svelte";
-  import { isForecastLab, isPublicViewer } from "./lib/workspace";
+  import { isForecastLab, isPublicViewer, isV4Viewer } from "./lib/workspace";
 
   const routes = {
+    ...(isV4Viewer ? { "/columns": Columns, "/columns/:id": ColumnDetail } : {}),
     ...(isForecastLab ? { "/research": Research, "/research/:id": Research, "/results": Research, "/performance": Research, "/observe": Research, "/dashboard": Dashboard, "/portfolio": Portfolio } : {}),
     "/": isForecastLab ? NotFoundRedirect : Dashboard,
     "/positions": Positions,

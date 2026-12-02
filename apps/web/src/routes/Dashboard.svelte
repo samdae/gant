@@ -3,10 +3,11 @@
   import InstrumentLabel from "../components/InstrumentLabel.svelte";
   import ScheduleOverview from "../components/ScheduleOverview.svelte";
   import PortfolioSummary from "../components/PortfolioSummary.svelte";
+  import DashboardColumns from "../components/DashboardColumns.svelte";
   import DecisionBadge from "../components/DecisionBadge.svelte";
   import { onMount } from "svelte";
   import { location } from "svelte-spa-router";
-  import { isForecastLab } from "../lib/workspace";
+  import { isForecastLab, isV4Viewer } from "../lib/workspace";
   import { dashboardScheduleSummary, type AnalysisQueue, type ScheduleSummary } from "../lib/scheduleSummary";
   import {
     fetchReportTickers,
@@ -229,6 +230,7 @@
     {/if}
       </div>
     {/if}
+    {#if isV4Viewer && $viewMode === "analysis"}<DashboardColumns />{/if}
     {#if quietAccount}
       <section class="quiet-account">
         <header><h3>보유·거래 현황</h3><a href="#/positions">포지션 명세</a></header>
