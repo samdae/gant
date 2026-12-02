@@ -12,6 +12,7 @@
   import { fetchReportTickers } from "../lib/api/endpoints";
   import { formatDateTime, formatErrorMessage } from "../lib/utils/format";
   import { instrumentName, tickerNames } from "../stores/tickerNames";
+  import { tickerMatcher } from "../lib/tickerSearch";
   import { currencyFilter, matchesCurrency } from "../stores/currency";
   import AnalysisTabs from "../components/AnalysisTabs.svelte";
 
@@ -105,11 +106,10 @@
   }
 
   $: filteredTickers = tickers.filter((t) => matchesCurrency(t.ticker, $currencyFilter));
-  $: normalizedQuery = query.trim().toLowerCase();
+  $: matchesSearch = tickerMatcher(query);
   $: published = filteredTickers.filter((t) => t.report_count > 0).sort((a,b) => Date.parse(b.latest_at) - Date.parse(a.latest_at));
   $: visibleTickers = published.filter((t) =>
-    !normalizedQuery || t.ticker.toLowerCase().includes(normalizedQuery)
-    || instrumentName(t.ticker, $tickerNames, t.display_name).toLowerCase().includes(normalizedQuery));
+    matchesSearch(t.ticker, t.display_name, instrumentName(t.ticker, $tickerNames, t.display_name)));
   $: pulseMap = new Map(pulse.map(row => [row.ticker, row]));
   $: visiblePulse = visibleTickers.map(row => pulseMap.get(row.ticker)).filter((row): row is PulseRow => !!row);
   $: directoryRows = visibleTickers.filter(row => !comparisonFilter || pulseMap.get(row.ticker)?.status === comparisonFilter);

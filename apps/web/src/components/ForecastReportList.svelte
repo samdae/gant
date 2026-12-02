@@ -9,6 +9,7 @@
   } from "../lib/researchEvidence";
   import { currencyFilter } from "../stores/currency";
   import { instrumentName, tickerNames } from "../stores/tickerNames";
+  import { tickerMatcher } from "../lib/tickerSearch";
   import InstrumentLabel from "./InstrumentLabel.svelte";
 
   export let query = "";
@@ -18,11 +19,9 @@
   let current: AbortController;
   $: market =
     $currencyFilter === "USD" ? "us" : $currencyFilter === "KRW" ? "kr" : "";
-  $: needle = query.trim().toLowerCase();
+  $: matchesSearch = tickerMatcher(query);
   $: visible = rows.filter((row) => (!market || row.market === market) &&
-    [row.ticker, instrumentName(row.ticker, $tickerNames)].some((value) =>
-      value.toLowerCase().includes(needle),
-    ),
+    matchesSearch(row.ticker, instrumentName(row.ticker, $tickerNames)),
   );
 
   async function load(refresh = false) {
@@ -77,7 +76,7 @@
       >
     </p>
   {:else if !visible.length}<p role="status">
-      {#if busy}<PendingState label="확률 예측 조회 중"/>{:else}{needle
+      {#if busy}<PendingState label="확률 예측 조회 중"/>{:else}{query.trim()
           ? "조회한 예측에서 일치하는 종목이 없습니다."
           : "발행된 확률 예측이 없습니다."}{/if}
     </p>{/if}

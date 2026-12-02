@@ -4,7 +4,8 @@
   import "../components/labOperations.css";
   import { operationTime, operationState } from "../lib/utils/operations";
   import { isForecastLab, isPublicViewer } from "../lib/workspace";
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
+  import { tickerMatcher } from "../lib/tickerSearch";
   import {
     createSchedule,
     deleteSchedule,
@@ -38,8 +39,7 @@
   type TickerResult = {
     symbol: string;
     name: string;
-    exchange: string;
-    type: string;
+    exchange?: string;
   };
 
   let schedules: Schedule[] = [];
@@ -60,6 +60,7 @@
   let suggestions: TickerResult[] = [];
   let showSuggestions = false;
   let searchTimeout: ReturnType<typeof setTimeout> | null = null;
+  let suggestionRequest = 0;
   let selectedIndex = -1;
 
 
@@ -97,27 +98,34 @@
     showDelete = true;
   };
 
-  const onTickerInput = () => {
-    const q = formTicker.trim();
+  const onTickerInput = (event: Event) => {
+    const input = event.currentTarget as HTMLInputElement;
+    const q = input.value.trim();
+    const request = ++suggestionRequest;
     if (searchTimeout) clearTimeout(searchTimeout);
     selectedIndex = -1;
-    if (q.length < 1) {
-      suggestions = [];
-      showSuggestions = false;
-      return;
-    }
+    const matches = tickerMatcher(q);
+    const known = q ? Object.entries($tickerNames).filter(([symbol, name]) => matches(symbol, name))
+      .map(([symbol, name]) => ({symbol, name})) : [];
+    suggestions = known;
+    showSuggestions = known.length > 0;
+    if (!q) return;
     searchTimeout = setTimeout(async () => {
       try {
-        suggestions = (await searchTickers(q)) as TickerResult[];
-        showSuggestions = suggestions.length > 0;
+        const remote = (await searchTickers(q)) as TickerResult[];
+        if (request !== suggestionRequest) return;
+        const merged = new Map<string, TickerResult>(known.map(item => [item.symbol.toUpperCase(), item]));
+        for (const item of remote) merged.set(item.symbol.toUpperCase(), item);
+        suggestions = [...merged.values()];
+        showSuggestions = document.activeElement === input && suggestions.length > 0;
       } catch {
-        suggestions = [];
-        showSuggestions = false;
+        // Registered names remain searchable while the external symbol directory is unavailable.
       }
     }, 250);
   };
 
   const selectTicker = (item: TickerResult) => {
+    suggestionRequest += 1;
     formTicker = item.symbol;
     if (!formDisplayName) formDisplayName = isForecastLab ? instrumentName(item.symbol, $tickerNames, item.name) : item.name;
     suggestions = [];
@@ -126,7 +134,7 @@
   };
 
   const onTickerKeydown = (e: KeyboardEvent) => {
-    if (!showSuggestions || suggestions.length === 0) return;
+    if (e.isComposing || !showSuggestions || suggestions.length === 0) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       selectedIndex = Math.min(selectedIndex + 1, suggestions.length - 1);
@@ -216,10 +224,15 @@
   onMount(() => {
     loadSchedules();
   });
+  onDestroy(() => {
+    suggestionRequest += 1;
+    if (searchTimeout) clearTimeout(searchTimeout);
+  });
 
   let search = "";
+  $: matchesSearch = tickerMatcher(search);
   $: filteredSchedules = schedules.filter((s) => matchesCurrency(s.ticker, $currencyFilter)
-    && (!isForecastLab || (s.ticker + " " + ($tickerNames[s.ticker] || "")).toLowerCase().includes(search.trim().toLowerCase())));
+    && (!isForecastLab || matchesSearch(s.ticker, $tickerNames[s.ticker])));
 </script>
 
 {#if isForecastLab}
@@ -429,7 +442,7 @@
                       <span class="ac-symbol">{item.symbol}</span>
                       <span class="ac-name">{item.name}</span>
                     {/if}
-                    <span class="ac-exchange">{item.exchange}</span>
+                    {#if item.exchange}<span class="ac-exchange">{item.exchange}</span>{/if}
                   </button>
                 {/each}
               </div>

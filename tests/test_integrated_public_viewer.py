@@ -80,11 +80,13 @@ class IntegratedPublicViewerTests(unittest.TestCase):
               check(menu.getBoundingClientRect().width>0 && (document.querySelector('.desk-tabs').getBoundingClientRect().width > 0) === !mobile,'responsive task navigation');
               const drawer=document.getElementById('workspace-drawer');
               if(document.documentElement.classList.contains('gant-v4')) {
-                const links=[...document.querySelectorAll('.context-bar a[href="#/columns"]')].filter(a=>a.getClientRects().length);
-                check(!drawer.open && links.length===1 && links[0].textContent.trim()==='컬럼인사이트',
-                  'one visible named column entry on report landing');
+                check(!document.querySelector('.context-bar a[href="#/columns"]'),'header omits column entry');
                 const dock=[...document.querySelectorAll('.phone-tabs > :is(a,button)')];
-                check(dock.length===5 && dock[2].hash==='#/dashboard','five mobile destinations with centered dashboard');
+                check(dock.length===5 && dock[2].hash==='#/dashboard' && dock[3].hash==='#/columns' &&
+                  dock[3].textContent.trim()==='인사이트' && !!dock[3].getClientRects().length===mobile,
+                  'five mobile destinations with centered dashboard and fourth insight tab');
+                check(drawer.querySelector('a[href="#/columns"]').textContent.trim()==='컬럼인사이트' &&
+                  drawer.querySelector('a[href="#/portfolio"]').textContent.trim()==='포트폴리오','drawer retains both destinations');
               }
               menu.click();
               await wait(()=>drawer.open && !indicator.classList.contains('visible'));
@@ -100,12 +102,17 @@ class IntegratedPublicViewerTests(unittest.TestCase):
             check(document.querySelector('.phone-tabs a[href="#/research"]'), 'research tab retained');
             check(!document.querySelector('#workspace-drawer a[href="#/auth"]'),'admin menu');
             if(document.documentElement.classList.contains('gant-v4')) {
-              const link=[...document.querySelectorAll('.context-bar a[href="#/columns"]')].find(a=>a.getClientRects().length);
+              const dockLink=document.querySelector('.phone-tabs a[href="#/columns"]');
+              let link=dockLink;
+              if (!dockLink.getClientRects().length) {
+                document.querySelector('.desktop-menu').click();
+                link=document.querySelector('#workspace-drawer a[href="#/columns"]');
+              }
               link.click();
-              await wait(()=>location.hash==='#/columns' && link.hasAttribute('aria-current'));
+              await wait(()=>location.hash==='#/columns' && !document.getElementById('workspace-drawer').open && dockLink.hasAttribute('aria-current'));
               await visit('#/columns/123',()=>document.querySelector('.column-page.reader'));
-              check(link.hasAttribute('aria-current') && !document.querySelector('.phone-tabs [aria-current]'),
-                'article retains column destination without highlighting reports in the dock');
+              check(dockLink.hasAttribute('aria-current') && document.querySelectorAll('.phone-tabs [aria-current]').length===1 &&
+                !document.querySelector('.desk-tabs [aria-current]'),'article retains the insight destination');
             }
             await visit('#/research/29',()=>document.querySelector('.evidence h2')?.textContent.includes('삼성전자'));
             check(document.querySelector('.headline').textContent.includes('61.0%'),'published probability');
@@ -228,6 +235,10 @@ class IntegratedPublicViewerTests(unittest.TestCase):
             await visit('#/retrospective',()=>document.querySelector('.review-empty'));
             check(!document.querySelector('.review-empty button'),'retrospective actions');
             await visit('#/portfolio?setup=1',()=>document.body.innerText.includes('모의 계좌 미개설'));
+            if(document.documentElement.classList.contains('gant-v4')) {
+              check(!document.querySelector('.phone-tabs [aria-current],.phone-tabs button.active') &&
+                document.querySelector('.desk-tabs a[href="#/portfolio"][aria-current]'),'portfolio selection is scoped per navigation');
+            }
             check(!document.querySelector('dialog[open], .modal-overlay'),'account setup');
             await visit('#/reports/7',()=>document.querySelector('.report-meta'));
             check(document.querySelector('main h2').textContent.includes('SPY'),'legacy numeric report');
