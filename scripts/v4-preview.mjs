@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { basename, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pulsePath, pulseMiddleware } from "./v4-report-pulse.mjs";
+import { columnsPath, columnsMiddleware } from "./v4-columns.mjs";
 
 const prefix = "/v4/";
 const bookmarkRoot = new URL("../packages/tradingagents/forecast_lab/web/", import.meta.url);
@@ -93,9 +94,10 @@ export async function publish(runtime, dist) {
   return revision;
 }
 
-export function previewServer(runtime, readPulse) {
+export function previewServer(runtime, readPulse, columnOptions) {
   const servePulse = pulseMiddleware(readPulse);
-  return createServer(async (req, res) => {
+  const serveColumns = columnsMiddleware(columnOptions);
+  const server = createServer(async (req, res) => {
     res.setHeaders(new Headers(securityHeaders));
     res.setHeader("Cache-Control", "no-store");
     const stop = (code) => { res.writeHead(code); res.end(); };
@@ -111,6 +113,7 @@ export function previewServer(runtime, readPulse) {
       return stop(307);
     }
     if (path === pulsePath) return servePulse(req, res);
+    if (path === columnsPath || path.startsWith(columnsPath + "/")) return serveColumns(req, res);
     if (path === "/v4") { res.setHeader("Location", prefix + search); return stop(308); }
     const bookmark = researchBookmarks.get(path);
     if (bookmark === "workspace-bookmark.html") {
@@ -145,6 +148,8 @@ export function previewServer(runtime, readPulse) {
       stop(asset && error.code === "ENOENT" ? 404 : 503);
     }
   });
+  server.once("close", serveColumns.close);
+  return server;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

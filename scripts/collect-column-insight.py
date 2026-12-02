@@ -391,6 +391,8 @@ def main():
         except OSError:
             return 0
         run(root)
+        from column_comments import sync_comments
+        sync_comments(archive, batch_size=1, workers=2)
     return 0
 
 

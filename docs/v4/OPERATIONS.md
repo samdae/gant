@@ -46,6 +46,21 @@ Get-NetTCPConnection -State Listen -LocalPort 8035 -ErrorAction SilentlyContinue
 .\scripts\start-v4-preview.ps1
 ~~~
 
+Windows가 예약 작업의 PowerShell만 종료하는 경우 이전 Node 프로세스가 8035에서 계속 응답할 수 있다. 이때는 위의 재기동 명령을 실행하기 전에 남은 리스너가 정확히 이 v4 체크아웃의 프로세스인지 확인한 뒤 해당 PID만 종료한다.
+
+~~~powershell
+$listener = Get-NetTCPConnection -LocalAddress 127.0.0.1 -State Listen -LocalPort 8035 -ErrorAction SilentlyContinue
+if ($listener) {
+    $owner = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $listener.OwningProcess)
+    $scriptPath = (Resolve-Path .\scripts\v4-preview.mjs).Path
+    if ($owner.Name -ne 'node.exe' -or $owner.CommandLine -notmatch ([regex]::Escape($scriptPath) + '"?\s+serve\s*$')) {
+        throw 'Unexpected v4 listener'
+    }
+    Stop-Process -Id $owner.ProcessId -ErrorAction Stop
+}
+.\scripts\start-v4-preview.ps1
+~~~
+
 ## 판단 변화 조회
 
 리포트 첫 화면의 `GET /v4/data/report-pulse`는 8035에서 처리한다. 같은 종목의 이번 회차와 바로 앞 회차를 읽고 발행 시각, 회차 ID, 저장된 판단과 이번 최종 판단의 짧은 발췌문을 제공한다. 가상 체결 내역과 확률 예측은 각자의 상세 화면에서 조회한다.
@@ -137,6 +152,18 @@ Windows 작업 스케줄러의 `TradingAgents Column Insight Daily`가 매일 08
 - 각 파일에 출처, 작성자, 개별 이용허락과 본문 안의 같은 블로그 링크 ID를 기록한다. 이용허락을 확인한 글은 텍스트 문단을 보관한다. 그 밖의 글은 파일의 `content_status`, `summary_ko`, `preview`로 수록 범위를 확인할 수 있다. 이미지·첨부파일은 내려받지 않는다.
 - 데이터 폴더의 `editorial-notes.json`에는 글 ID별 편집 요약과 작성 당시 원문 텍스트 해시를 기록할 수 있다. 원문이 바뀌면 이전 버전에 붙인 요약은 다음 본문 확인 때 빠진다.
 - `status.json`에서 현재 진행량과 오류를 보고 `runs\`에서 실행별 결과를 확인한다. 일부 글이 실패하면 기존 완성 목록을 유지하고 재시도에서 성공한 파일을 재사용한다. 동시 실행은 잠금으로 막고, 서버의 요청 제한과 재시도 대기 시간을 따른다.
+
+### 글별 에이전트 코멘트
+
+[데일리](https://daehun.app/v4/#/columns)는 최신 원문 발행일의 모든 글을 보여준다. [보관함](https://daehun.app/v4/#/columns?view=archive)에서 과거 글을 열 수 있다. 공개 조회는 v4 서버의 `GET /v4/data/columns?daily=1` 및 `GET /v4/data/columns/<글 ID>`로 확인한다. 검색용 임베딩의 설치와 점검은 [의미 검색 운영 문서](COLUMN_SEMANTIC_SEARCH.md)를 따른다.
+
+같은 일일 작업이 수집 결과를 게시한 다음 공개 글 ID와 버전별로 저장된 코멘트를 대조한다. 새 글 두 편을 받으면 글마다 별도 Codex 호출로 요약, GANT 해석, 다음에 확인할 점을 작성한다. 최대 두 글을 동시에 처리한다. 코멘트가 없는 글이나 내용이 달라진 글도 같은 실행에서 처리한다. 생성에는 이 Windows 사용자로 로그인한 Codex를 사용한다.
+
+- 현재 코멘트는 `archive\comments\<글 ID>.json`에 있다. `source_version`이 글 파일의 `content_sha256`과 일치해야 화면에 표시할 수 있다. `generated_at`은 코멘트 작성 시각이고 원문 발행일은 글 파일에 있다.
+- `basis`는 에이전트가 실제로 읽은 범위다. 본문, 요약, 미리보기, 제목을 구별한다. 이용허락 표기가 없는 글의 본문을 일시 조회한 경우에는 저장한 원문 해시와 대조한 뒤 해석에 사용한다.
+- 내용이 바뀌면 옛 코멘트를 `archive\comment-history\<글 ID>\<이전 버전>.json`에 보관하고, 새 코멘트를 검증한 뒤 현재 파일을 원자적으로 교체한다.
+- 원문 링크와 검토된 관계 중 이 글보다 앞서 발행된 최대 두 편의 발췌를 모델에 제공한다. 함께 제공한 글의 ID와 당시 보관본 해시는 `consulted_versions`에 남는다. 공개 화면에서는 이후 발행된 글의 연결을 따로 표시한다.
+- `archive\comment-status.json`의 `ready`와 `remaining`이 현재 공개 글 중 완료·미완료 건수다. `phase`가 `failed`이면 `errors`에서 실패한 글 ID와 오류 종류를 확인한다. 다음 실행은 수집한 새 글이 없어도 누락 코멘트를 재시도한다. 아래와 같이 같은 일일 작업을 즉시 실행할 수 있다.
 
 v4 체크아웃에서 등록을 복구하거나 즉시 한 번 실행하려면 아래 명령을 사용한다. 재등록은 같은 이름의 작업을 갱신한다.
 

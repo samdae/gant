@@ -1,7 +1,10 @@
 import importlib.util
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+import os
 from pathlib import Path
+import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -104,3 +107,14 @@ def test_server_requested_pause_survives_process_restart(monkeypatch, tmp_path):
     with pytest.raises(collector.UpstreamLimit):
         collector.run(tmp_path)
     assert collector.read(archive / "status.json")["retry_not_before"] == until
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows scheduled task entry point")
+def test_daily_entry_reconciles_comments_even_without_new_articles(monkeypatch, tmp_path):
+    stages = []
+    monkeypatch.setattr(sys, "argv", ["collect-column-insight.py", "--root", str(tmp_path)])
+    monkeypatch.setattr(collector, "run", lambda root: stages.append(("collect", root)))
+    monkeypatch.setitem(sys.modules, "column_comments", SimpleNamespace(
+        sync_comments=lambda archive, **settings: stages.append(("comments", archive, settings))))
+    assert collector.main() == 0
+    assert stages == [("collect", tmp_path), ("comments", tmp_path / "archive", {"batch_size": 1, "workers": 2})]
