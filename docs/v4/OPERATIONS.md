@@ -126,3 +126,22 @@ uv run --no-project --with playwright scripts/check-v4-segment-layout.py https:/
 ## 공개 진입점 통합
 
 2026년 11월 28일 서버 버전 `gant-v4-preview.5`로 세 공개 호스트의 진입점을 통합했다. 정적 화면은 직전 배포본을 사용한다. 로그인 후 터널과 단일 운영 스케줄러가 자동 기동한 것을 확인했고, 공개 브라우저에서 월마트 리포트 1334번과 연구 사례 92번을 열어 검증했다.
+
+## 컬럼인사이트 수집
+
+Windows 작업 스케줄러의 `TradingAgents Column Insight Daily`가 매일 08:30(이 PC의 한국시간)에 네이버 블로그 `ranto28`의 전체 공개 목록을 확인한다. Forecast Lab의 Python 환경에서 `pythonw.exe`로 실행한다. 이 작업은 파일만 쓰며 종목 분석이나 가상매매를 실행하지 않는다.
+
+- 등록 계정은 `samda`이며 Windows 로그인 세션에서 동작한다. PC를 꺼 두어 놓친 일정은 로그인 후 작업 스케줄러가 보충한다. 화면을 잠근 동안에도 실행할 수 있다.
+- 저장소는 `C:\Users\samda\dev\TradingAgents-research-data\mer-blog\archive`다. `index.json`은 마지막으로 전체 대조를 마친 공개 글 목록이고, `posts\<글 ID>.json`은 개별 글이다. `published_at`은 원문 발행 시각, `first_collected_at`과 `checked_at`은 이 PC의 수집·재확인 시각이다.
+- 공개 목록 전체에서 새 ID와 제목·분류 변경을 찾는다. 최근 50편의 본문은 매일 다시 확인하고 이전 글은 30일에 걸쳐 나누어 재확인한다. 새로 비공개가 된 글은 다음 완성 목록에서 빠지며 이전에 받은 파일은 로컬에 남는다.
+- 각 파일에 출처, 작성자, 개별 이용허락과 본문 안의 같은 블로그 링크 ID를 기록한다. 이용허락을 확인한 글은 텍스트 문단을 보관한다. 그 밖의 글은 파일의 `content_status`, `summary_ko`, `preview`로 수록 범위를 확인할 수 있다. 이미지·첨부파일은 내려받지 않는다.
+- `status.json`에서 현재 진행량과 오류를 보고 `runs\`에서 실행별 결과를 확인한다. 일부 글이 실패하면 기존 완성 목록을 유지하고 재시도에서 성공한 파일을 재사용한다. 동시 실행은 잠금으로 막고, 서버의 요청 제한과 재시도 대기 시간을 따른다.
+
+v4 체크아웃에서 등록을 복구하거나 즉시 한 번 실행하려면 아래 명령을 사용한다. 재등록은 같은 이름의 작업을 갱신한다.
+
+```powershell
+.\scripts\register-column-insight.ps1
+Start-ScheduledTask -TaskName 'TradingAgents Column Insight Daily'
+Get-ScheduledTaskInfo -TaskName 'TradingAgents Column Insight Daily'
+Get-Content "$env:USERPROFILE\dev\TradingAgents-research-data\mer-blog\archive\status.json" -Encoding utf8
+```
