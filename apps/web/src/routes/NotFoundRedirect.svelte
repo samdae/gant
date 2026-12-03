@@ -16,7 +16,7 @@
 </script>
 
 {#if isForecastLab}<p role="status">
-    리포트로 이동 중입니다.
+    {homeRoute === "/dashboard" ? "대시보드로" : "리포트로"} 이동 중입니다.
   </p>{:else}<section class="page">
     <div class="page-container">
       <div class="card" style="padding:24px">

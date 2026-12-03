@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatPercent } from "../lib/utils/format";
+  import AdminOnlyButton from "./AdminOnlyButton.svelte";
 
   export let config: { total_fund?: number; available_cash?: number; initial_capital?: number; base_currency?: string } | null;
   $: currency = config?.base_currency;
@@ -11,7 +12,11 @@
 </script>
 
 <section class="account desk-panel" aria-label="계좌 요약">
-  <header><h3>모의 계좌 잔액</h3>{#if currency}<span>기준 통화 {currency}</span>{/if}</header>
+  <header>
+    <h3>모의 계좌 잔액</h3>
+    {#if currency}<span>기준 통화 {currency}</span>{/if}
+    <AdminOnlyButton label="금액 지정" />
+  </header>
   <dl>
     <div class="balance"><dt>총자산</dt><dd>{config?.total_fund != null && money ? money.format(config.total_fund) : "—"}</dd></div>
     <div><dt>총 수익률</dt><dd class:text-gain={rate != null && rate > 0} class:text-loss={rate != null && rate < 0}>{rate != null ? formatPercent(rate) : "—"}</dd></div>

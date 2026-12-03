@@ -1,5 +1,6 @@
 <script lang="ts">
   import PendingState from "../components/PendingState.svelte";
+  import AdminOnlyButton from "../components/AdminOnlyButton.svelte";
   import InstrumentLabel from "../components/InstrumentLabel.svelte";
   import "../components/labOperations.css";
   import { operationTime, operationState } from "../lib/utils/operations";
@@ -242,7 +243,11 @@
         <h1>분석 예약</h1>
         <p>종목별 분석 주기와 최근 실행 회차를 확인합니다.</p>
       </div>
-      {#if !isPublicViewer}<button class="op-primary" id="addScheduleBtn" on:click={openAdd}>예약 추가</button>{/if}
+      {#if isPublicViewer}
+        <AdminOnlyButton label="예약 추가" />
+      {:else}
+        <button class="op-primary" id="addScheduleBtn" on:click={openAdd}>예약 추가</button>
+      {/if}
     </header>
     {#if error}<p class="op-error" role="alert">
         {error} <button on:click={loadSchedules}>다시 조회</button>

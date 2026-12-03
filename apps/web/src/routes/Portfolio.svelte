@@ -1,5 +1,6 @@
 <script lang="ts">
   import PendingState from "../components/PendingState.svelte";
+  import AdminOnlyButton from "../components/AdminOnlyButton.svelte";
   import { isForecastLab, isPublicViewer } from "../lib/workspace";
   import { onDestroy } from "svelte";
   import { location } from "svelte-spa-router";
@@ -54,7 +55,7 @@
 {:else}
   <section class="page" id="page-portfolio-setup">
     <div class="page-container">
-      <div class="page-header"><h2>포트폴리오</h2></div>
+      <div class="page-header"><h2>포트폴리오</h2><AdminOnlyButton label="금액 지정" /></div>
       {#if state === "loading"}
         <p><PendingState label="계좌 설정을 확인하고 있습니다."/></p>
       {:else if state === "error"}

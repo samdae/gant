@@ -4,7 +4,7 @@
 
 ## v4 체크아웃에서 시작할 때
 
-브랜치 `codex/gant-v4`에서는 [v4 배포 런치패드](docs/v4/OPERATIONS.md)를 따른다. Windows 로그인 후 메인 주소에서 리포트를 열고 `/v4/data/report-pulse`와 공개 조회 API 응답을 확인한다.
+브랜치 `codex/gant-v4`에서는 [v4 배포 런치패드](docs/v4/OPERATIONS.md)를 따른다. Windows 로그인 후 메인 주소의 대시보드에서 컬럼인사이트 첫 카드를 확인하고, 리포트의 `/v4/data/report-pulse`와 공개 조회 API 응답을 확인한다.
 
 ## v3 체크아웃에서 시작할 때
 

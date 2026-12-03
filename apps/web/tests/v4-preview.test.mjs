@@ -19,7 +19,10 @@ test("v4 browser and installed app share a black launch surface", async t => {
   const shell = await readFile(new URL("index.html", root), "utf8");
   const html = await vite.transformIndexHtml("/v4/", shell);
   const manifest = JSON.parse(await readFile(new URL("v4-pwa/gant.webmanifest", root), "utf8"));
+  const { homeRoute } = await vite.ssrLoadModule("/src/lib/workspaceNavigation.ts");
 
+  assert.equal(homeRoute, "/dashboard");
+  assert.equal(manifest.start_url, "/v4/#" + homeRoute);
   assert.equal(manifest.background_color, "#000000");
   assert.equal(manifest.theme_color, manifest.background_color);
   assert.equal(html.match(/<meta name="theme-color" content="([^"]+)"/)?.[1], manifest.theme_color);

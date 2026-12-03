@@ -25,7 +25,7 @@
 </section>
 
 <style>
-  .dashboard-columns { margin:0 0 18px; border:1px solid var(--fl-line); background:var(--fl-feature); padding:clamp(15px,2.6vw,23px); border-radius:var(--fl-radius,16px); }
+  .dashboard-columns { grid-column:1/-1; border:1px solid var(--fl-line); background:var(--fl-feature); padding:clamp(15px,2.6vw,23px); border-radius:var(--fl-radius,16px); }
   header,header h3,header a { display:flex; align-items:center; }
   header { justify-content:space-between; gap:8px; }
   header h3 { gap:8px; margin:0; font-size:1.06rem; font-weight:680; }

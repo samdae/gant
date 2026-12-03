@@ -3,7 +3,7 @@
   "name": "GANT v4 리포트",
   "short_name": "GANT v4",
   "lang": "ko",
-  "start_url": "/v4/#/reports",
+  "start_url": "/v4/#/dashboard",
   "scope": "/v4/",
   "display": "standalone",
   "theme_color": "#000000",

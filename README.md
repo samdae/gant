@@ -4,7 +4,9 @@
 
 ## GANT v4 · 검정·비취 공개 뷰어
 
-[리포트 열기](https://v3.daehun.app/v4/#/reports) · [연구 사례](https://v3.daehun.app/v4/#/research) · [대시보드](https://v3.daehun.app/v4/#/dashboard) · [컬럼인사이트 데일리](https://daehun.app/v4/#/columns)
+[대시보드 열기](https://daehun.app/v4/#/dashboard) · [리포트](https://v3.daehun.app/v4/#/reports) · [연구 사례](https://v3.daehun.app/v4/#/research) · [컬럼인사이트 데일리](https://daehun.app/v4/#/columns)
+
+웹과 설치 앱은 대시보드에서 시작한다. 맨 위의 컬럼인사이트 카드에서 최신 글을 읽거나 데일리로 이동할 수 있다.
 
 컬럼인사이트는 발행일별로 글의 요약, 에이전트의 해석, 다음에 확인할 점을 제공한다. 핵심 태그를 누르면 같은 주제의 컬럼을 모아 볼 수 있다. ‘함께 읽기’에서는 원작자가 인용한 글과 GANT가 질문을 바탕으로 찾아 근거를 확인한 글을 살펴본다. 질문과 연결 이유를 열어 두 글이 어떻게 이어지는지 읽을 수 있다. [컬럼 보관함](https://daehun.app/v4/#/columns?view=archive) · [수집 운영 문서](docs/v4/OPERATIONS.md#컬럼인사이트-수집)
 

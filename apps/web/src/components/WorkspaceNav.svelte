@@ -437,6 +437,8 @@
   }
   :global(.gant-v4) .public-lamp { background: var(--fl-positive); }
   :global(.gant-v4) .phone-tabs {
+    /* The sliding capsule supplies touch feedback for the entire dock. */
+    --fl-tap-highlight: transparent;
     color: #d4d4d4;
     background: var(--fl-glass);
     border-color: var(--fl-glass-edge);
@@ -447,6 +449,7 @@
     box-shadow: inset 0 1px 1px rgb(255 255 255 / 16%), inset 0 -1px 1px rgb(255 255 255 / 5%);
   }
   :global(.gant-v4) .phone-tabs :is(a,button) { color: inherit; }
+  :global(.gant-v4) .phone-tabs :is(a,button):active { scale: none; }
   :global(.gant-v4) .phone-tabs :is([aria-current],.active) { color: var(--fl-selected-ink); }
   @media (hover: hover) and (prefers-reduced-motion: no-preference) and (prefers-contrast: no-preference) {
     :global(.gant-v4) .phone-tabs::after {

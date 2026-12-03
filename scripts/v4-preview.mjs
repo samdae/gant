@@ -73,7 +73,7 @@ export async function publish(runtime, dist) {
   for (const name of installFiles) files.set(name, await readFile(join(dist, name)));
   const links = shellAssets(files.get("index.html").toString());
   const manifest = JSON.parse(files.get("gant.webmanifest"));
-  if (manifest.id !== prefix || manifest.scope !== prefix || manifest.start_url !== "/v4/#/reports"
+  if (manifest.id !== prefix || manifest.scope !== prefix || manifest.start_url !== "/v4/#/dashboard"
       || !manifest.icons.every(icon => icon.src.startsWith(prefix) && installFiles.has(icon.src.slice(prefix.length)))) {
     throw Error("Invalid v4 install scope");
   }

@@ -1,6 +1,6 @@
 import { isV4Viewer } from "./workspace";
 
-export const homeRoute = "/reports";
+export const homeRoute = isV4Viewer ? "/dashboard" : "/reports";
 export const sections = [
   {
     name: "예측 연구",
