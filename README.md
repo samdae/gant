@@ -6,7 +6,7 @@
 
 [대시보드 열기](https://daehun.app/v4/#/dashboard) · [리포트](https://v3.daehun.app/v4/#/reports) · [연구 사례](https://v3.daehun.app/v4/#/research) · [컬럼인사이트 데일리](https://daehun.app/v4/#/columns)
 
-웹과 설치 앱은 대시보드에서 시작한다. 맨 위의 컬럼인사이트 카드에서 최신 글을 읽거나 데일리로 이동할 수 있다.
+웹과 설치 앱은 대시보드에서 시작한다. 첫 카드에서 최신 컬럼과 시황 대표 글을 열 수 있다. 시황 첫 호는 2026년 12월 3일 자료를 기준으로 검색·AI, 데이터센터 금융, 결제, 서버 메모리, 자동차 해운을 다룬다. [시황 인사이트](https://daehun.app/v4/#/market-insights)
 
 컬럼 상세의 ‘연재 목차’를 펼치면 본편과 외전을 한곳에서 읽을 수 있다. [아파트 이야기 6편에서 목차 열기](https://daehun.app/v4/#/columns/224501339118)
 

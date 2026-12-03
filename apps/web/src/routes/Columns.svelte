@@ -3,6 +3,7 @@
   import { querystring } from "svelte-spa-router";
   import { columnDate, columnHref, columnLocation, columnBasis, distinctSummary, fetchDailyColumns, type DailyColumns } from "../lib/columns";
   import ColumnArchive from "../components/ColumnArchive.svelte";
+  import InsightTabs from "../components/InsightTabs.svelte";
   import PendingState from "../components/PendingState.svelte";
   import WorkspaceIcon from "../components/WorkspaceIcon.svelte";
 
@@ -30,6 +31,7 @@
 </script>
 
 <div class="column-page">
+  <InsightTabs section="columns" />
   <header class="column-heading">
     <h1>컬럼인사이트</h1>
     <nav class="column-switch" aria-label="컬럼인사이트 보기">

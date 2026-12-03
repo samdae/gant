@@ -31,6 +31,27 @@ test("v4 browser and installed app share a black launch surface", async t => {
   assert.match(html, /href="\/v4\/apple-touch-icon\.png"/);
 });
 
+test("v4 groups both insight readers and their deep links in the same menu section", async t => {
+  const vite = await createServer({
+    root: fileURLToPath(new URL("../", import.meta.url)), mode: "v4", logLevel: "silent",
+    server: { middlewareMode: true, hmr: false, preTransformRequests: false, watch: null },
+  });
+  t.after(() => vite.close());
+  const { currentPage, sections } = await vite.ssrLoadModule("/src/lib/workspaceNavigation.ts");
+  const group = sections.find(section => section.name === "인사이트");
+  assert.deepEqual(group.pages.map(page => page.route), ["/columns", "/market-insights"]);
+  for (const [href, label] of [
+    ["/columns?view=archive", "컬럼인사이트"],
+    ["/columns/123?tab=body", "컬럼인사이트"],
+    ["/market-insights", "시황 인사이트"],
+    ["/market-insights/2026-12-03/alphabet", "시황 인사이트"],
+  ]) {
+    const { section, page } = currentPage(href);
+    assert.equal(section, group);
+    assert.equal(page.label, label);
+  }
+});
+
 test("public entry URLs carry hash routes and translate research bookmarks", async t => {
   const server = previewServer();
   server.listen(0, "127.0.0.1");

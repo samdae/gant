@@ -1,6 +1,11 @@
 import { isV4Viewer } from "./workspace";
 
 export const homeRoute = isV4Viewer ? "/dashboard" : "/reports";
+export const insightPages = [
+  { route: "/columns", label: "컬럼인사이트" },
+  { route: "/market-insights", label: "시황 인사이트" },
+] as const;
+
 export const sections = [
   {
     name: "예측 연구",
@@ -14,11 +19,11 @@ export const sections = [
     name: "분석 기록",
     pages: [
       { route: "/reports", label: "리포트" },
-      ...(isV4Viewer ? [{ route: "/columns", label: "컬럼인사이트" }] : []),
       { route: "/reflections", label: "매매 검증" },
       { route: "/retrospective", label: "회고 분석" },
     ],
   },
+  ...(isV4Viewer ? [{ name: "인사이트", pages: [...insightPages] }] : []),
   {
     name: "모의 거래",
     pages: [
