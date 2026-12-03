@@ -72,9 +72,9 @@
             {/if}
           </figure>
 
-          <section><h3>과거에서 얻은 단서</h3><p>{article.past}</p></section>
-          <section><h3>지금 확인된 사실</h3><p>{article.observed}</p></section>
-          <section class="condition"><h3>판단이 바뀌는 조건</h3><p>{article.test}</p></section>
+          {#each article.sections as section}
+            <section><h3>{section.heading}</h3><p>{section.body}</p></section>
+          {/each}
 
           <details class="sources">
             <summary>
@@ -82,6 +82,7 @@
               <span>인용한 자료 <b>{article.sources.length}</b></span>
               <span class="chevron"><WorkspaceIcon name="chevron" size={16}/></span>
             </summary>
+            {#if article.sourceNote}<p class="source-note">{article.sourceNote}</p>{/if}
             <ul>
               {#each article.sources as source}
                 <li>
@@ -146,13 +147,14 @@
   .timeline dd { font-size:.95rem; line-height:1.6; }
   article section { margin-top:25px; }
   article h3 { margin-bottom:6px; }
-  .condition h3, .sources b, .missing a { color:var(--fl-accent); }
+  .sources b, .missing a { color:var(--fl-accent); }
   .sources { margin-top:25px; border-block:1px solid var(--fl-line); }
   summary { display:flex; align-items:center; gap:9px; padding:14px 0; min-height:44px; cursor:pointer; list-style:none; }
   summary::-webkit-details-marker { display:none; }
   .chevron { display:inline-flex; margin-left:auto; transform:rotate(90deg); }
   .sources[open] .chevron { transform:rotate(-90deg); }
   .sources ul { margin:0; padding:0 0 13px; list-style:none; }
+  .sources .source-note { margin:0 0 12px; color:var(--fl-muted); font-size:.9rem; }
   .sources li { padding:8px 0; }
   .sources small, aside small { display:block; }
   .sources a { display:inline-block; margin-top:3px; text-decoration:underline; text-underline-offset:3px; }
@@ -174,10 +176,10 @@
     time { font-size:.76rem; }
     .reading-layout { display:block; padding-top:21px; }
     aside { display:none; }
-    .mobile-topics { display:grid; grid-template-columns:max-content minmax(0,1fr); align-items:center; gap:12px; min-height:50px; border-bottom:1px solid var(--fl-line); }
-    .mobile-topics label { color:var(--fl-muted); font-size:.86rem; white-space:nowrap; }
-    .mobile-topics :global(.select-menu) { justify-self:end; max-width:100%; }
-    .mobile-topics :global(.select-trigger) { gap:8px; padding-inline:8px; border:0; background:transparent; color:var(--fl-accent); }
+    .mobile-topics { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:7px; padding:15px 0 16px; border-bottom:1px solid var(--fl-line); }
+    .mobile-topics label { color:var(--fl-muted); font-size:.85rem; line-height:1.4; font-weight:600; white-space:nowrap; }
+    .mobile-topics :global(.select-menu) { justify-self:stretch; width:100%; min-width:0; max-width:100%; }
+    .mobile-topics :global(#market-topic) { box-sizing:border-box; width:100%; min-height:44px; justify-content:space-between; padding-inline:13px; }
     article h2 { font-size:clamp(1.65rem,6.9vw,2.4rem); line-height:1.32; }
     article .intro { font-size:1rem; margin:13px 0 18px; }
     figure { padding:15px 16px; }
