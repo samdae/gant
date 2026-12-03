@@ -166,6 +166,26 @@ test("v4 serves independent install assets and switches complete releases", asyn
   assert.equal((await request("/v4/", {method:"POST"})).status, 405);
   assert.equal((await request("/gant-sw.js")).status, 404);
   assert.equal((await request("/v4/gant-sw.js")).headers.get("Service-Worker-Allowed"), "/v4/");
+  for (const [root, file, type] of [
+    ["/icon.svg", "favicon.svg", "image/svg+xml"],
+    ["/favicon.svg", "favicon.svg", "image/svg+xml"],
+    ["/favicon.ico", "gant-192.png", "image/png"],
+    ["/apple-touch-icon.png", "apple-touch-icon.png", "image/png"],
+    ["/apple-touch-icon-precomposed.png", "apple-touch-icon.png", "image/png"],
+  ]) {
+    const expected = await readFile(new URL(file, pwa));
+    const icon = await request(root + "?v=old");
+    assert.equal(icon.status, 200);
+    assert.equal(icon.headers.get("Content-Type"), type);
+    assert.equal(icon.headers.get("Cache-Control"), "no-cache");
+    assert.deepEqual(Buffer.from(await icon.arrayBuffer()), expected);
+    const head = await request(root, {method:"HEAD"});
+    assert.equal(head.status, 200);
+    assert.equal(Number(head.headers.get("Content-Length")), expected.length);
+    assert.equal(await head.text(), "");
+  }
+  assert.equal((await request("/favicon.ico", {method:"POST"})).status, 405);
+  assert.equal((await request("/other-icon.svg")).status, 404);
   const manifest = await (await request("/v4/gant.webmanifest")).json();
   assert.equal(manifest.id, "/v4/");
   assert.equal(manifest.scope, "/v4/");
@@ -181,16 +201,20 @@ test("v4 serves independent install assets and switches complete releases", asyn
   assert.match(await (await request("/v4/")).text(), /index-11111111/);
   await writeFile(join(dist, "assets", newer), "const n = 2;");
   shares[1].title = "새로 발행한 제목";
+  const updatedIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2"><circle cx="1" cy="1" r="1"/></svg>';
+  await writeFile(join(dist, "favicon.svg"), updatedIcon);
   await writeFile(join(dist, "market-share.json"), JSON.stringify(shares));
   const second = await publish(runtime, dist);
   assert.notEqual(first, second);
   assert.match(await (await request("/v4/")).text(), /index-22222222/);
+  assert.equal(await (await request("/icon.svg")).text(), updatedIcon);
   assert.match(await (await request(sharePath)).text(), /새로 발행한 제목/);
   assert.equal((await request("/v4/assets/" + older)).status, 200);
   const head = await request("/v4/assets/" + newer, {method:"HEAD"});
   assert.match(head.headers.get("Cache-Control"), /immutable/);
   assert.equal(await head.text(), "");
   await activate(runtime, first);
+  assert.equal(await (await request("/icon.svg")).text(), await readFile(new URL("favicon.svg", pwa), "utf8"));
   assert.match(await (await request(sharePath)).text(), /검색 &amp; AI/);
   assert.match(await (await request("/v4/")).text(), /index-11111111/);
 });

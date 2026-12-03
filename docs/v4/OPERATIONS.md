@@ -96,6 +96,8 @@ Windows 터널 구성은 `%LOCALAPPDATA%\TradingAgentsDeploy\tunnel.yml`에 있�
 
 ## 화면과 설치 확인
 
+공개 호스트의 `/favicon.svg`와 `/icon.svg`는 활성 v4 파비콘을, `/favicon.ico`는 같은 릴리스의 192px PNG를 제공한다. `/apple-touch-icon.png`와 `/apple-touch-icon-precomposed.png`는 활성 Apple touch 아이콘을 제공한다.
+
 분석이 돌고 있을 때 대시보드의 대기 건수를 공개 `/workspace-api/queue?scope=schedules`의 `pending` 목록 길이와 대조한다. 화면의 총계는 완료·실행 중·대기·건너뜀·실패의 합이다. 예약 보기의 대기열도 같은 분석 목록을 사용한다. 작업이 다음 종목으로 넘어가는 시각에는 두 조회 사이에 수치가 바뀔 수 있다.
 
 순차 배포에서는 먼저 8024·8025의 조회 서버를 갱신한 뒤 v4 화면을 게시한다. 8014가 이전 버전이면 화면은 일정별 회차, 같은 다음 실행 시각의 종목 목록, 현재 대기열이 서로 일치하는 배치에서 대기 수를 보완한다. 자료가 어긋나면 집계 확인이 필요하다고 표시한다. 8014 교체 후 `schedules/summary`에 `"pending_source":"queue"`가 오면 화면은 해당 집계를 그대로 쓴다.

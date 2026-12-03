@@ -14,6 +14,13 @@ const researchBookmarks = new Map([
   ["/research/index.html", "workspace-bookmark.html"],
   ["/research/workspace-bookmark.js", "workspace-bookmark.js"],
 ]);
+const rootIcons = new Map([
+  ["/favicon.svg", "favicon.svg"],
+  ["/icon.svg", "favicon.svg"],
+  ["/favicon.ico", "gant-192.png"],
+  ["/apple-touch-icon.png", "apple-touch-icon.png"],
+  ["/apple-touch-icon-precomposed.png", "apple-touch-icon.png"],
+]);
 const assetName = /^[\w.-]+-[\w-]{8,}\.(?:js|css|svg|png|webp|avif|woff2)$/;
 const releaseId = /^[a-f0-9]{64}$/;
 const shareManifest = "market-share.json";
@@ -161,9 +168,10 @@ export function previewServer(runtime, readPulse, columnOptions, readResearchPic
       const match = /^\?case=([1-9]\d{0,15})$/.exec(search);
       if (match) { res.setHeader("Location", prefix + "#/research/" + match[1]); return stop(307); }
     }
-    if (!bookmark && !path.startsWith(prefix)) return stop(404);
+    const icon = rootIcons.get(path);
+    if (!bookmark && !icon && !path.startsWith(prefix)) return stop(404);
     const sharePath = sharePathPattern.test(path) ? path.replace(/\/$/, "") : null;
-    const relative = sharePath ? "index.html" : bookmark || path.slice(prefix.length) || "index.html";
+    const relative = sharePath ? "index.html" : bookmark || icon || path.slice(prefix.length) || "index.html";
     const asset = relative.startsWith("assets/") && assetName.test(relative.slice(7));
     if (!bookmark && !asset && !installFiles.has(relative)) return stop(404);
     try {
