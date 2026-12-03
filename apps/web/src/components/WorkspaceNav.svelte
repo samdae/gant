@@ -29,6 +29,7 @@
   let viaLink = false;
   let closeTimer: number | undefined;
   $: context = currentPage($location);
+  $: publicDashboard = isV4Viewer && isPublicViewer && context.page.route === "/dashboard";
   $: activeTab = isV4Viewer && context.page.route === insight.href ? insight : (tabs.find((tab) => tab.href === context.page.route)
     ?? tabs.find((tab) => tab.group === context.section.name));
   $: dockIndex = mobileTabs.findIndex(tab => tab === activeTab);
@@ -232,11 +233,10 @@
       {/each}
     </nav>
     <div class="actions"><slot /></div>
-    <div class="access" title={isPublicViewer ? "공개 열람" : "운영 콘솔"}>
-      {#if isPublicViewer}<i class="public-lamp" aria-hidden="true"
-        ></i>{:else}<WorkspaceIcon name="auth" size={15} />{/if}<span
-        >{isPublicViewer ? "공개 열람" : "운영 콘솔"}</span
-      >
+    <div class="access" class:public-dashboard={publicDashboard} title={isPublicViewer ? "공개 열람" : "운영 콘솔"}>
+      {#if !isPublicViewer}<WorkspaceIcon name="auth" size={15} />
+      {:else if !publicDashboard}<i class="public-lamp" aria-hidden="true"></i>{/if}
+      <span>{isPublicViewer ? "공개 열람" : "운영 콘솔"}</span>
     </div>
     <button class="desktop-menu" type="button" aria-label="전체 메뉴 열기" aria-controls="workspace-drawer" aria-expanded={open} on:click={showMenu}>
       <WorkspaceIcon name="menu" size={20} /><span>전체 메뉴</span>
@@ -405,7 +405,7 @@
   @media (max-width: 570px) {
     .context-inner { gap: 5px; }
     .actions:not(:empty) + .access { border: 0; }
-    .context-inner.dense .access span {
+    .context-inner.dense .access span, .public-dashboard {
       position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
       overflow: hidden; clip-path: inset(50%); white-space: nowrap;
     }
