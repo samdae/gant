@@ -180,6 +180,19 @@ Get-ScheduledTaskInfo -TaskName 'TradingAgents Column Insight Daily'
 Get-Content "$env:USERPROFILE\dev\TradingAgents-research-data\mer-blog\archive\status.json" -Encoding utf8
 ```
 
+### 연재 목차
+
+`GET /v4/data/columns/<글 ID>`의 `series`에 해당 글이 속한 연재의 이름과 회차별 공개 글 ID·원제·발행일이 담긴다. 목차는 공개 글 목록의 현재 버전에서 계산한다. 도입부가 이전 글을 직접 지목해 이어 쓰는 경우 일일 수집기가 로컬 보관 자료에서 확인한 연결도 사용한다. 근거 파일을 다시 만들 때는 아래 명령을 실행한다.
+
+```powershell
+$py = (Resolve-Path ..\TradingAgents-ForecastLab\.venv\Scripts\python.exe).Path
+& $py .\scripts\column_series_evidence.py --archive ..\TradingAgents-research-data\mer-blog\archive
+```
+
+공개 후에는 ‘아파트 이야기’ 6편(`224501339118`)과 1편(`223605189641`) 양쪽 상세가 같은 일곱 글을 순서대로 반환하는지 확인한다. 회차 이동 시 검색·데일리 조건과 읽기 탭을 유지한다. 관계 분석의 `related`와 `later_related`는 저자 인용 및 검증된 함께 읽기에 계속 사용한다.
+
+2026년 12월 3일 공개 상세 2,775건을 모두 대조했다. 547편이 235개 연재에 속했고, 한 편은 두 연재에 속했다. 로컬 보관 본문의 도입부에서 확인한 후속 연결은 81건이었다. 같은 원문 버전으로 다시 실행했을 때 추가로 읽은 본문은 0건이었다.
+
 ### 핵심 태그와 질문을 통한 함께 읽기
 
 승인된 글 쌍에는 양쪽 글의 버전과 근거, 검증 질문, 독자가 바로 읽을 수 있는 분석(`reason`)을 저장한다. 새 검증에서는 같은 에이전트 호출로 결론 한 문장(`insight`)도 작성한다. 조건과 관측 결과를 구별하고, 근거 안에서 확인할 수 있는 수치·단위만 쓴다. 두 방향의 카드에서 같은 결론과 분석을 표시한다. 한 줄 결론이 없으면 검증한 설명을 제공한다.

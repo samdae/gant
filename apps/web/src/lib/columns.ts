@@ -26,6 +26,10 @@ type RelatedColumn = {
   post_id: string; title: string; published_at: string; reason: string; kind: string;
   verification?: { question: string; reason: string; insight?: string; kind: string; direction: "outgoing" | "incoming" };
 };
+export type ColumnSeries = {
+  title: string;
+  entries: (Pick<ColumnRow, "post_id" | "title" | "published_at"> & { label: string })[];
+};
 export type ColumnDetail = ColumnRow & {
   author: string;
   url?: string;
@@ -35,6 +39,7 @@ export type ColumnDetail = ColumnRow & {
   summary_ko?: string;
   comment: ColumnComment | null;
   tags?: ColumnTag[];
+  series?: ColumnSeries[];
   related: RelatedColumn[];
   later_related?: RelatedColumn[];
 };

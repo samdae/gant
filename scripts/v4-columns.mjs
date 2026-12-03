@@ -2,6 +2,7 @@ import { readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
+import { buildColumnSeries } from "./v4-column-series.mjs";
 
 export const columnsPath = "/v4/data/columns";
 const defaultArchive = fileURLToPath(
@@ -156,6 +157,26 @@ async function fileSignature(file, optional = false) {
 
 function editorialText(value, max) {
   return nonempty(value) && value.length <= max && !explicitProcedure.test(value);
+}
+
+async function seriesDirectory(file, rows, byId) {
+  let checks;
+  try {
+    const snapshot = await json(file);
+    if (snapshot?.policy === "linked-intro-v1") checks = snapshot.checks;
+  } catch (err) {
+    if (err.code !== "ENOENT" && !(err instanceof SyntaxError)) throw err;
+  }
+  return buildColumnSeries(rows.map(row => {
+    const evidence = checks?.[row.post_id];
+    const previous = byId.get(evidence?.target_id);
+    const verified = previous && evidence.source_version === row.content_sha256
+      && evidence.target_version === previous.content_sha256
+      && row.linked_post_ids?.includes(previous.post_id)
+      && Date.parse(previous.published_at) < Date.parse(row.published_at);
+    return { ...brief(row), content_sha256: row.content_sha256, linked_post_ids: row.linked_post_ids || [],
+      author_followup_ids: verified ? [previous.post_id] : [] };
+  }));
 }
 
 function readingInsight(value, reason) {
@@ -368,18 +389,21 @@ export function columnsMiddleware(options = {}) {
   const file = join(root, "index.json");
   const curatedFile = options.curatedFile || resolve(root, "../2026-12-02/search-preview/graph.json");
   const relationsFile = join(root, "relations-public.json");
-  let cached, key, indexKey, reading, search;
+  const seriesFile = join(root, "series-evidence.json");
+  let cached, key, indexKey, seriesKey, reading, search;
   async function snapshot() {
-    const [indexStamp, curatedStamp, relationsStamp] = await Promise.all([
-      fileSignature(file), fileSignature(curatedFile, true), fileSignature(relationsFile, true),
+    const [indexStamp, curatedStamp, relationsStamp, seriesStamp] = await Promise.all([
+      fileSignature(file), fileSignature(curatedFile, true), fileSignature(relationsFile, true), fileSignature(seriesFile, true),
     ]);
-    const signature = [indexStamp, curatedStamp, relationsStamp].join("/");
+    const signature = [indexStamp, curatedStamp, relationsStamp, seriesStamp].join("/");
     if (key === signature && cached) return cached;
     if (reading) {
       await reading;
       return snapshot();
     }
-    reading = directory(file, curatedFile, relationsFile).then((result) => {
+    reading = directory(file, curatedFile, relationsFile).then(async (result) => {
+      result.seriesByPost = indexKey === indexStamp && seriesKey === seriesStamp && cached
+        ? cached.seriesByPost : await seriesDirectory(seriesFile, result.rows, result.byId);
       if (indexKey !== indexStamp) {
         search?.close();
         search = null;
@@ -387,6 +411,7 @@ export function columnsMiddleware(options = {}) {
         search.updateGraph(result.graph);
       }
       indexKey = indexStamp;
+      seriesKey = seriesStamp;
       cached = result;
       key = signature;
       return result;
@@ -433,7 +458,7 @@ export function columnsMiddleware(options = {}) {
     )
       return send(400, { error: "invalid_filter" });
     try {
-      const { rows, byId, graph, tags, topics } = await snapshot();
+      const { rows, byId, graph, tags, topics, seriesByPost } = await snapshot();
       if (suffix) {
         const row = byId.get(suffix.slice(1));
         if (!row) return send(404, { error: "not_found" });
@@ -446,7 +471,8 @@ export function columnsMiddleware(options = {}) {
         const at = Date.parse(row.published_at);
         const related = neighbors.filter((n) => Date.parse(n.published_at) < at);
         const later_related = neighbors.filter((n) => Date.parse(n.published_at) >= at);
-        return send(200, { ...result, tags: tags.get(row.post_id) || [], comment: await readComment(root, doc, byId), related, later_related });
+        return send(200, { ...result, tags: tags.get(row.post_id) || [], series: seriesByPost.get(row.post_id) || [],
+          comment: await readComment(root, doc, byId), related, later_related });
       }
       if (daily || day) {
         const selectedDay = day || (rows.length ? kstDay(rows[0]) : null);

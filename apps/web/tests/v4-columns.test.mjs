@@ -90,6 +90,52 @@ async function fixture(t, semanticUrl = null) {
   return { req, get, write, posts, publishIndex, note };
 }
 
+test("series contents track the current public index in both directions without changing related articles", async (t) => {
+  const { get, req, write, posts, publishIndex } = await fixture(t);
+  const first = { ...posts[2], title: "아파트 이야기 1 (feat 1기 신도시)" };
+  const sixth = { ...posts[0], title: "아파트 관리비는 얼마까지 올라갈까? (feat 아파트 이야기 6)", linked_post_ids: [] };
+  const side = { ...posts[1], title: "아파트 이야기 외전 (feat 신도시)" };
+  await write("graph.json", []);
+  await write("posts/9999.json", { ...first, post_id: "9999", title: "아파트 이야기 2" });
+  for (const row of [first, sixth, side]) await write("posts/" + row.post_id + ".json", row);
+  await publishIndex([first, sixth]);
+  const initial = (await get("/1002")).series;
+  assert.deepEqual(initial[0].entries.map(row => row.post_id), ["1001", "1002"]);
+  assert.deepEqual((await get("/1001")).series, initial);
+  assert.ok((await get("?daily=1")).posts.every(row => !("series" in row)));
+  assert.ok((await get("")).posts.every(row => !("series" in row)));
+  await publishIndex([side, first, sixth]);
+  const { series, related, later_related } = await get("/1002");
+  assert.deepEqual(related, []);
+  assert.deepEqual(later_related, []);
+  assert.deepEqual(series[0].entries.map(row => row.post_id), ["1001", "1002", "1003"]);
+  assert.deepEqual((await get("/1003")).series, series);
+  for (const entry of series[0].entries) assert.deepEqual(Object.keys(entry).sort(), ["label", "post_id", "published_at", "title"]);
+  await publishIndex([side, first]);
+  assert.equal((await req("/1002")).status, 404);
+  assert.ok((await get("/1001")).series.every(group => group.entries.every(entry => entry.post_id !== "1002")));
+});
+
+test("explicit author continuations refresh the warm index and require a live earlier link at both revisions", async (t) => {
+  const { get, posts, publishIndex, write } = await fixture(t);
+  const snapshot = target => ({ policy: "linked-intro-v1", checks: {
+    "1002": { target_id: target, source_version: version, target_version: version, signature: "private" },
+  } });
+  const before = await get("/1002");
+  assert.deepEqual(before.series, []);
+  await write("series-evidence.json", snapshot("1001"));
+  const matched = await get("/1002");
+  assert.deepEqual(matched.series[0].entries.map(row => row.post_id), ["1001", "1002"]);
+  assert.deepEqual(matched.series, (await get("/1001")).series);
+  assert.deepEqual(matched.related, before.related);
+  assert.ok(!JSON.stringify(matched).includes("signature"));
+  await write("series-evidence.json", snapshot("1003"));
+  assert.deepEqual((await get("/1002")).series, []);
+  await write("series-evidence.json", snapshot("1001"));
+  await publishIndex(posts.map(row => row.post_id === "1001" ? { ...row, content_sha256: "a".repeat(64) } : row));
+  assert.deepEqual((await get("/1002")).series, []);
+});
+
 test("daily returns one interpretation per original Korean publication date and tracks new saved comments", async (t) => {
   const { get, write, note } = await fixture(t);
   const day = await get("?daily=1");

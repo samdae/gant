@@ -364,6 +364,12 @@ def run(root):
             counts = dict(Counter(item["content_status"] for item in items))
             write(archive / "index.json", {"schema_version": FORMAT, "blog_id": BLOG, "checked_at": now(),
                   "source_url": f"{BASE}/{BLOG}", "total": len(items), "content_counts": counts, "posts": items})
+            from column_series_evidence import sync_series_evidence
+            try:
+                status["series_evidence"] = sync_series_evidence(archive)
+            except (OSError, ValueError) as error:
+                # The public index is already published. A later run can rebuild this supplement.
+                status["series_evidence"] = {"error": type(error).__name__}
             status.update(phase="complete", completed_at=now(), counts=counts)
     except Exception as error:
         status.update(phase="failed", ended_at=now(), reason=f"{type(error).__name__}: {error}")

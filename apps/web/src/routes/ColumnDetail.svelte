@@ -4,6 +4,7 @@
   import { columnBasis, columnDate, columnHref, columnLocation, distinctSummary, fetchColumn, type ColumnDetail } from "../lib/columns";
   import PendingState from "../components/PendingState.svelte";
   import WorkspaceIcon from "../components/WorkspaceIcon.svelte";
+  import ColumnSeriesContents from "../components/ColumnSeriesContents.svelte";
 
   export let params: {id: string};
   let article: ColumnDetail | null = null;
@@ -66,6 +67,9 @@
         </ul>
       {/if}
     </header>
+    {#each article.series ?? [] as series}
+      <ColumnSeriesContents {series} {view} {tab} currentId={article.post_id} />
+    {/each}
     <nav class="reader-nav" aria-label="글 읽기">
       {#each tabs as item}
         <a href={columnHref(view,article.post_id,item.key)} aria-current={tab === item.key ? "page" : undefined}>{item.label}{#if item.key === "related" && relatedCount}<small>{relatedCount}</small>{/if}</a>
