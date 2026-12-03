@@ -5,6 +5,7 @@ import { VitePWA } from "vite-plugin-pwa";
 import { marketInsightEdition, marketInsightHref } from "./src/lib/marketInsights";
 import { pulseMiddleware } from "../../scripts/v4-report-pulse.mjs";
 import { researchPickMiddleware } from "../../scripts/v4-research-pick.mjs";
+import { performanceCommentaryMiddleware } from "../../scripts/v4-performance-commentary.mjs";
 
 export default defineConfig(({ mode }) => {
   const v4 = mode === "v4";
@@ -45,10 +46,12 @@ export default defineConfig(({ mode }) => {
         configureServer(server) {
           server.middlewares.use(pulseMiddleware());
           server.middlewares.use(researchPickMiddleware());
+          server.middlewares.use(performanceCommentaryMiddleware());
         },
         configurePreviewServer(server) {
           server.middlewares.use(pulseMiddleware());
           server.middlewares.use(researchPickMiddleware());
+          server.middlewares.use(performanceCommentaryMiddleware());
         },
       },
       {

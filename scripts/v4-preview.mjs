@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { pulsePath, pulseMiddleware } from "./v4-report-pulse.mjs";
 import { columnsPath, columnsMiddleware } from "./v4-columns.mjs";
 import { researchPickPath, researchPickMiddleware } from "./v4-research-pick.mjs";
+import { commentaryPath, performanceCommentaryMiddleware } from "./v4-performance-commentary.mjs";
 
 const prefix = "/v4/";
 const bookmarkRoot = new URL("../packages/tradingagents/forecast_lab/web/", import.meta.url);
@@ -142,19 +143,21 @@ export async function publish(runtime, dist) {
   return revision;
 }
 
-export function previewServer(runtime, readPulse, columnOptions, readResearchPick) {
+export function previewServer(runtime, readPulse, columnOptions, readResearchPick, fetchCommentary) {
   const servePulse = pulseMiddleware(readPulse);
   const serveColumns = columnsMiddleware(columnOptions);
   const serveResearchPick = researchPickMiddleware(readResearchPick);
+  const serveCommentary = performanceCommentaryMiddleware(fetchCommentary);
   const server = createServer(async (req, res) => {
     res.setHeaders(new Headers(securityHeaders));
     res.setHeader("Cache-Control", "no-store");
     const stop = (code) => { res.writeHead(code); res.end(); };
+    const path = req.url.split("?", 1)[0];
+    if (path === commentaryPath) return serveCommentary(req, res);
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.setHeader("Allow", "GET, HEAD");
       return stop(405);
     }
-    const path = req.url.split("?", 1)[0];
     const search = req.url.slice(path.length);
     if (path === "/" || path === "/index.html") {
       // Omitting the fragment lets the browser carry the original hash route to v4.

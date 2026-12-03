@@ -4,6 +4,8 @@
   import { onDestroy, onMount } from "svelte";
   import { querystring } from "svelte-spa-router";
   import ResearchFilters from "./ResearchFilters.svelte";
+  import PerformanceReading from "./PerformanceReading.svelte";
+  import { isV4Viewer } from "../lib/workspace";
   import { readResearchFilters } from "../lib/researchDates";
   import InstrumentLabel from "./InstrumentLabel.svelte";
   import { marketName, researchGet, timeLabel } from "../lib/researchEvidence";
@@ -50,12 +52,15 @@
     statsBusy = false,
     statusBusy = false;
   let statsKey = "", manual = false, announcement = "";
-  $: if (manual && !statsBusy && !statusBusy) {
-    announcement = statsError || statusError ? "일부 자료를 갱신하지 못했습니다." : "자료를 갱신했습니다.";
+  let commentaryBusy = false, commentaryFailed = false;
+  $: showReading = isV4Viewer && view === "results" && !rangeError;
+  $: refreshing = statsBusy || statusBusy || (showReading && commentaryBusy);
+  $: if (manual && !refreshing) {
+    announcement = statsError || statusError || (showReading && commentaryFailed) ? "일부 자료를 갱신하지 못했습니다." : "자료를 갱신했습니다.";
     manual = false;
   }
   function refreshNow() {
-    if (statsBusy || statusBusy) return;
+    if (refreshing) return;
     announcement = "";
     statusBusy = true;
     manual = true;
@@ -129,7 +134,7 @@
   onMount(() => {
     mounted = true;
     timer = setInterval(() => {
-      if (!document.hidden && !statsBusy && !statusBusy) refresh++;
+      if (!document.hidden && !refreshing) refresh++;
     }, 60000);
   });
   onDestroy(() => {
@@ -143,7 +148,7 @@
   <header class="heading">
     <h2>{view === "observe" ? "관측 현황" : "예측 성과"}</h2>
     <RefreshButton label={view === "observe" ? "관측 현황 새로고침" : "예측 성과 새로고침"}
-      busy={statsBusy || statusBusy} on:click={refreshNow} />
+      busy={refreshing} on:click={refreshNow} />
     <span class="refresh-announcement" role="status">{announcement}</span>
   </header>
   <ResearchFilters
@@ -156,6 +161,10 @@
   {#if rangeError}<p role="alert">종료일을 시작일 이후로 선택해 주세요.</p>
   {:else if statsError}<p role="alert">{statsError}</p>
   {:else if statsBusy && !stats}<p><PendingState label="관측 기간의 성과 조회 중" /></p>
+  {/if}
+  {#if showReading}
+    <PerformanceReading {market} filtered={Boolean(from || to)} {refresh} liveCount={stats?.counts?.matured}
+      bind:busy={commentaryBusy} bind:failed={commentaryFailed}/>
   {/if}
   {#if stats}<dl class="counts">
       {#each Object.entries(caseStates).filter(([key]) => (stats?.counts?.[key] ?? 0) > 0) as [key, label]}<div
@@ -254,6 +263,8 @@
       </details>
     </section>
   {:else if stats}
+    <svelte:element this={isV4Viewer ? "details" : "div"} class="raw-statistics" open={Boolean(from || to)}>
+    {#if isV4Viewer}<summary>상세 통계와 채점 기준</summary>{/if}
     <section>
       <h3>방법별 공통 채점</h3>
       <p>
@@ -362,6 +373,7 @@
             : "같은 기간에 발행하고 채점한 공통 표본이 아직 없습니다."}
         </p>{/each}
     </section>
+    </svelte:element>
   {/if}
 </section>
 
@@ -374,10 +386,12 @@
   }
   .counts div { display:flex; align-items:baseline; gap:.6rem; }
   .counts div dd { order:-1; font-size:1.45rem; color:var(--fl-ink); }
-  .review > section > h3 { margin-bottom:.6rem; }
+  .review > section > h3, .raw-statistics > section > h3 { margin-bottom:.6rem; }
+  .raw-statistics > summary { padding:14px 0; cursor:pointer; color:var(--fl-ink); font-weight:650; }
+  .raw-statistics > summary:focus-visible { outline:2px solid var(--fl-accent); outline-offset:2px; }
 
   .cohort-empty,
-  .review > section {
+  .review > section, .raw-statistics > section {
     background: var(--fl-surface, #202124);
     border: 1px solid var(--fl-line, #3b3d41);
     border-radius: var(--fl-radius,16px);
@@ -420,7 +434,7 @@
   h3 {
     font-size: 1.18rem;
   }
-  .review > section {
+  .review > section, .raw-statistics > section {
     padding: clamp(17px,2.6vw,30px);
     border-top: 1px solid var(--fl-line, #3b3d41);
   }
