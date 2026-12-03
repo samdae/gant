@@ -146,7 +146,7 @@
 
 <section class="review" class:results-view={view === "results"}>
   <header class="heading">
-    <h2>{view === "observe" ? "관측 현황" : "예측 성과"}</h2>
+    <h1 class="research-title">{view === "observe" ? "관측 현황" : "예측 성과"}</h1>
     <RefreshButton label={view === "observe" ? "관측 현황 새로고침" : "예측 성과 새로고침"}
       busy={refreshing} on:click={refreshNow} />
     <span class="refresh-announcement" role="status">{announcement}</span>
@@ -184,7 +184,7 @@
   {#if view === "observe"}
     {#if status}
       <section>
-        <h3>수집 진행</h3>
+        <h2>수집 진행</h2>
         <p>
           {status.scheduler_enabled ? "자동 관측 켜짐" : "자동 관측 꺼짐"} · {phases[
             phase.phase || ""
@@ -204,7 +204,7 @@
           </p>{/if}
       </section>
       <section>
-        <h3>현재 등록 종목 <small>{universe.length}개</small></h3>
+        <h2>현재 등록 종목 <small>{universe.length}개</small></h2>
         <p>
           시장 필터가 적용된 현재 관찰 목록입니다. 관측 기간은 위 사례 수에
           적용됩니다.
@@ -237,7 +237,7 @@
     {:else if statusBusy}<p><PendingState label="관찰 목록 조회 중" /></p>{/if}
   {:else if stats && !stats.comparisons?.length && !stats.reference_comparisons?.length && !stats.calibration?.length && !stats.sector_by_basis?.length}
     <section class="cohort-empty">
-      <h3>비교할 채점 표본이 없습니다</h3>
+      <h2>비교할 채점 표본이 없습니다</h2>
       <p>
         같은 종목·회차의 예측이 만기를 지나면 방법별 점수와 확률 보정을 확인할
         수 있습니다.
@@ -266,14 +266,14 @@
     <svelte:element this={isV4Viewer ? "details" : "div"} class="raw-statistics" open={Boolean(from || to)}>
     {#if isV4Viewer}<summary>상세 통계와 채점 기준</summary>{/if}
     <section>
-      <h3>방법별 공통 채점</h3>
+      <h2>방법별 공통 채점</h2>
       <p>
         같은 사례에서 발행한 상승 확률을 비교합니다. Brier 점수가 낮을수록 실제
         결과에 가까웠습니다.
       </p>
       {#if normal.length}
         {#each normal as r}<article>
-            <h4>{method(r.control)} → {method(r.treated)}</h4>
+            <h3>{method(r.control)} → {method(r.treated)}</h3>
             <small>{spec(r)}</small>
             <p>
               {shared(r)} · Brier {score(r.control_brier)} → {score(
@@ -289,7 +289,7 @@
       {:else}<p class="empty">공통으로 채점된 사례가 아직 없습니다.</p>{/if}
     </section>
     <section>
-      <h3>분류 기억 비교</h3>
+      <h2>분류 기억 비교</h2>
       <p>같은 모델·시장 입력에서 서로 다른 기억을 선택한 예측만 채점합니다.</p>
       <dl class="coverage">
         {#each Object.entries(coverageLabels) as [key, label]}<div>
@@ -298,7 +298,7 @@
           </div>{/each}
       </dl>
       {#each sector as r}<article>
-          <h4>{method(r.control)} → {method(r.treated)}</h4>
+          <h3>{method(r.control)} → {method(r.treated)}</h3>
           <small>{spec(r)}</small>
           <p>
             {shared(r)} · Brier {score(r.control_brier)} → {score(
@@ -328,7 +328,7 @@
         </div>{/if}
     </section>
     <section>
-      <h3>확률 보정</h3>
+      <h2>확률 보정</h2>
       <p>발행 확률 구간별 평균 예측을 실제 상승 비율과 비교합니다.</p>
       {#if stats.calibration?.length}<div class="scroll">
           <table>
@@ -357,9 +357,9 @@
         </p>{/if}
     </section>
     <section>
-      <h3>기존 운영 예측과 비교</h3>
+      <h2>기존 운영 예측과 비교</h2>
       {#each stats.reference_comparisons || [] as r}<article>
-          <h4>운영 모델 → {method(r.method)}</h4>
+          <h3>운영 모델 → {method(r.method)}</h3>
           <small>{spec(r)}</small>
           <p>
             {shared(r)} · Brier {score(r.source_brier)} → {score(
@@ -386,7 +386,7 @@
   }
   .counts div { display:flex; align-items:baseline; gap:.6rem; }
   .counts div dd { order:-1; font-size:1.45rem; color:var(--fl-ink); }
-  .review > section > h3, .raw-statistics > section > h3 { margin-bottom:.6rem; }
+  .review > section > h2, .raw-statistics > section > h2 { margin-bottom:.6rem; }
   .raw-statistics > summary { padding:14px 0; cursor:pointer; color:var(--fl-ink); font-weight:650; }
   .raw-statistics > summary:focus-visible { outline:2px solid var(--fl-accent); outline-offset:2px; }
 
@@ -423,15 +423,10 @@
     justify-content: space-between;
   }
   h2,
-  h3,
-  h4 {
+  h3 {
     margin: 0;
   }
   h2 {
-    font:730 clamp(1.8rem,3vw,2.65rem)/1.15 var(--fl-display);
-    letter-spacing:-.035em;
-  }
-  h3 {
     font-size: 1.18rem;
   }
   .review > section, .raw-statistics > section {
@@ -568,7 +563,7 @@
       display: none;
     }
   }
-  .results-view article h4,
+  .results-view article h3,
   .results-view caption {
     color: var(--fl-forecast);
   }

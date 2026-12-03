@@ -2,6 +2,7 @@ import { isV4Viewer } from "./workspace";
 import { marketIndexPath, marketPathParams } from "./marketInsightPaths";
 
 export const homeRoute = isV4Viewer ? "/dashboard" : "/reports";
+export const researchHomeRoute = isV4Viewer ? "/results" : "/research";
 export const insightPages = [
   { route: "/market-insights", label: "인사이트" },
   { route: "/columns", label: "컬럼인사이트" },

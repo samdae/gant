@@ -1,14 +1,14 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { location } from "svelte-spa-router";
-  import { currentPage, insightPages, workspaceHref } from "../lib/workspaceNavigation";
+  import { currentPage, insightPages, researchHomeRoute, workspaceHref } from "../lib/workspaceNavigation";
   import { isPublicViewer, isV4Viewer } from "../lib/workspace";
   import WorkspaceRail from "./WorkspaceRail.svelte";
   import WorkspaceIcon from "./WorkspaceIcon.svelte";
   import GantMark from "./GantMark.svelte";
 
   const tabs = [
-    { href: "/research", label: "연구", group: "예측 연구", icon: "research" },
+    { href: researchHomeRoute, label: "연구", group: "예측 연구", icon: "research" },
     { href: "/reports", label: "리포트", group: "분석 기록", icon: "reports" },
     { href: "/dashboard", label: "대시보드", icon: "dashboard" },
     {

@@ -2,6 +2,7 @@
   import PendingState from "../components/PendingState.svelte";
   import AdminOnlyButton from "../components/AdminOnlyButton.svelte";
   import { isForecastLab, isPublicViewer } from "../lib/workspace";
+  import { researchHomeRoute } from "../lib/workspaceNavigation";
   import { onDestroy } from "svelte";
   import { location } from "svelte-spa-router";
   import Dashboard from "./Dashboard.svelte";
@@ -116,7 +117,7 @@
             <button class="btn btn-primary" on:click={() => (setup = true)}
               >초기 자본·통화 설정</button
             >
-            {#if isForecastLab}<a class="setup-research" href="#/research"
+            {#if isForecastLab}<a class="setup-research" href={"#" + researchHomeRoute}
                 >예측 연구 먼저 보기</a
               >{/if}
           </div>

@@ -8,6 +8,7 @@
   import { onMount } from "svelte";
   import { location } from "svelte-spa-router";
   import { isForecastLab, isV4Viewer } from "../lib/workspace";
+  import { researchHomeRoute } from "../lib/workspaceNavigation";
   import { dashboardScheduleSummary, type AnalysisQueue, type ScheduleSummary } from "../lib/scheduleSummary";
   import {
     fetchReportTickers,
@@ -307,7 +308,7 @@
     </div>
     {#if isForecastLab && $viewMode !== "portfolio" && !loading && !error && metrics && !performanceRows.length}
       <section class="performance-note"><h3>체결 기준 손익</h3><p>선택한 통화의 체결 기록이 없습니다.</p>
-        <a href="#/research">예측 연구 보기</a> · <a href="#/positions">거래 명세 보기</a></section>
+        <a href={"#" + researchHomeRoute}>예측 연구 보기</a> · <a href="#/positions">거래 명세 보기</a></section>
     {:else if !isForecastLab || $viewMode !== "portfolio"}
     <div class="card metric-strip" style="margin-bottom:16px">
       {#if $viewMode === "portfolio"}

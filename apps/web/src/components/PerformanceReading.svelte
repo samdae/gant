@@ -61,7 +61,7 @@
     <div class="meta"><span>{market ? marketName(market) : "전체 시장"} · 전체 기간</span><span><time datetime={reading.as_of}>{timeLabel(reading.as_of)}</time> 기준</span></div>
     {#if failed}<p class="scope-note" role="status">갱신에 실패해 마지막으로 조회한 해설을 표시합니다.</p>{/if}
     <section class="lead">
-      <h3>{reading.headline}</h3>
+      <h2>{reading.headline}</h2>
       <p>{reading.calibration}</p>
       {#if chart}
         <dl class="probabilities" aria-label="토론 모델 상승 확률과 실제 결과">
@@ -76,7 +76,7 @@
       <div class="foot">해설 기준 채점 {reading.scored_count}건{#if chart && chart.n !== reading.scored_count} · 확률 비교 {chart.n}건{/if}</div>
     </section>
     <section class="answer">
-      <h3>토론을 더하면 나아졌을까?</h3>
+      <h2>토론을 더하면 나아졌을까?</h2>
       <p>{reading.methods}</p>
       {#if pair}
         <dl class="method-scores">
@@ -88,7 +88,7 @@
       {/if}
     </section>
     <section class="answer">
-      <h3>과거 경험이 도움이 됐을까?</h3>
+      <h2>과거 경험이 도움이 됐을까?</h2>
       <p>{reading.memory}</p>
     </section>
     <p class="note">해설 작성 <time datetime={reading.generated_at}>{timeLabel(reading.generated_at)}</time></p>
@@ -108,8 +108,8 @@
   .readout { font-variant-numeric:tabular-nums; color:var(--fl-ink); word-break:keep-all; overflow-wrap:anywhere; }
   .meta { display:flex; align-items:baseline; justify-content:space-between; gap:5px 16px; flex-wrap:wrap; margin:10px 0 14px; font-size:.81rem; color:var(--fl-muted); }
   .lead { padding:clamp(17px, 2.8vw, 30px); background:var(--fl-feature); border:1px solid var(--fl-line); border-radius:var(--fl-radius,16px); }
-  h3 { margin:0; color:var(--fl-ink); font:700 clamp(1.12rem,2.1vw,1.4rem)/1.43 var(--fl-display); letter-spacing:-.025em; }
-  .lead h3 { font-size:clamp(1.42rem,3vw,2rem); line-height:1.33; }
+  h2 { margin:0; color:var(--fl-ink); font:700 clamp(1.12rem,2.1vw,1.4rem)/1.43 var(--fl-display); letter-spacing:-.025em; }
+  .lead h2 { font-size:clamp(1.42rem,3vw,2rem); line-height:1.33; }
   p { margin:9px 0 0; max-width:70ch; font-size:1rem; line-height:1.68; color:var(--fl-muted); white-space:pre-line; }
   dl,dd { margin:0; }
   .probabilities,.method-scores { margin:17px 0 8px; display:grid; gap:8px; }

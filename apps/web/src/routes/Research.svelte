@@ -185,7 +185,7 @@
   {#if archive}
     <ResearchReview view={$location === "/observe" ? "observe" : "results"} />
   {:else}
-    <h1 class="visually-hidden">연구 사례</h1>
+    <h1 class="research-title" class:visually-hidden={!isV4Viewer}>연구 사례</h1>
     <div class="workarea">
       {#if !selected}<button
           class="choose"
@@ -334,6 +334,13 @@
 </div>
 
 <style>
+  .research-desk :global(.research-title) {
+    margin: 0;
+    font: 730 clamp(1.8rem, 3vw, 2.65rem)/1.15 var(--fl-display);
+    letter-spacing: -.035em;
+  }
+  .research-title + .workarea { margin-block-start: 1rem; }
+  .visually-hidden + .workarea { margin-block-start: 0; }
   .visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   .research-desk {
     max-width: var(--content-max);

@@ -46,6 +46,8 @@ class ReportingBrowserTests(unittest.TestCase):
               pair('MSFT',12,'unchanged','HOLD','HOLD','2026-11-22T03:00:00Z')]});
           }
           if(p==='/api/forecast-tickers'){window.directoryRequests++;return json([directoryRequests>=3 ? added : latest,other]);}
+          if(p==='/v4/data/research-pick')return json({case_id:null,reason:'empty',verified_at:null,comparison:null});
+          if(p==='/v4/data/performance-commentary')return json({commentary:null});
           if(p==='/api/cases') {
             if(u.searchParams.has('ticker')){
               window.roundQueries.push(Object.fromEntries(u.searchParams));
@@ -95,6 +97,11 @@ class ReportingBrowserTests(unittest.TestCase):
         (async()=>{
           const wait=async (fn)=>{for(let i=0;i<200;i++){if(fn())return;await new Promise(r=>setTimeout(r,30));}throw Error(location.hash+' '+document.querySelector('main')?.innerText.slice(-120));}
           const q=s=>document.querySelector(s);
+          const v4=location.pathname.startsWith('/v4/');
+          const visibleTitle=text=>document.querySelectorAll('main h1').length===1 &&
+            q('main h1').textContent===text && q('main h1').getBoundingClientRect().height>18;
+          const researchTab=()=>[...document.querySelectorAll('.phone-tabs a,.desk-tabs a')]
+            .find(a=>a.textContent.trim()==='연구' && a.getBoundingClientRect().width>0);
           try {
             location.hash='#/reports';
             await wait(()=>q('.round-picker button'));
@@ -195,10 +202,19 @@ class ReportingBrowserTests(unittest.TestCase):
             releaseFirst(); await new Promise(r=>setTimeout(r,100));
             if(q('.archive').innerText.includes('회차 자료 8'))throw Error('stale archive');
             window.holdStats=true;
-            location.hash='#/results';
+            if(v4){
+              if(researchTab()?.hash!=='#/results')throw Error('research tab destination');
+              researchTab().click();
+            }else location.hash='#/results';
             await wait(()=>window.respondStats && q('.review .pending[role=status]') && q('.refresh:disabled'));
+            if(v4 && (!visibleTitle('예측 성과') || researchTab().getAttribute('aria-current')!=='location'))
+              throw Error('results heading or selected tab');
             if(q('.review .counts') || q('.refresh').getAttribute('aria-busy')!=='true')throw Error('false initial results');
             window.respondStats(true);
+            if(v4){
+              await wait(()=>q('.raw-statistics > summary'));
+              q('.raw-statistics > summary').click();
+            }
             await wait(()=>q('.review')?.innerText.includes('0.240 → 0.200') && !q('.refresh').disabled);
             const refreshBox=q('.refresh').getBoundingClientRect();
             window.holdStats=true;
@@ -231,6 +247,8 @@ class ReportingBrowserTests(unittest.TestCase):
             location.hash='#/observe'; await wait(()=>q('.review tbody')?.innerText.includes('정보기술'));
             location.hash='#/research/1?market=us&from_date=2026-11-01';
             await wait(()=>q('.evidence h2')?.textContent.includes('엔비디아'));
+            if(v4 && (!visibleTitle('연구 사례') || !researchTab().hasAttribute('aria-current')))
+              throw Error('case detail heading or selected tab');
             q('.choose').click();
             const openCalendar=()=>q('dialog[open] .range-trigger').click();
             const day=value=>q('.range-dialog[open] [data-day="'+value+'"]');
@@ -243,6 +261,12 @@ class ReportingBrowserTests(unittest.TestCase):
             day('2026-11-05').click();day('2026-11-05').click();
             await wait(()=>caseQueries.at(-1)?.from_date==='2026-11-05' && q('dialog[open]')?.innerText.includes('공개된 연구 사례가 없습니다'));
             if(caseQueries.length!==listBefore+2 || caseQueries.at(-1)?.to_date!=='2026-11-05')throw Error('same-path range did not refetch once');
+            if(v4){
+              q('.research-desk dialog[open] .close').click();
+              await wait(()=>q('.blank h2'));
+              if(!visibleTitle('연구 사례') || q('#workspace-drawer a[href="#/research"]')?.textContent.trim()!=='연구 사례')
+                throw Error('empty case page or case menu');
+            }
             if(document.documentElement.scrollWidth>innerWidth)throw Error('horizontal overflow');
             document.body.innerHTML='<output id="pass">verified</output>';
           }catch(e){document.body.innerText='report-test '+e;}
