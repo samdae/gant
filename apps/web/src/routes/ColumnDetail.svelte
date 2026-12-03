@@ -55,9 +55,15 @@
       <h1>{article.title}</h1>
       <p class="column-meta"><a href={columnHref({day:article.published_at.slice(0,10)})}><time datetime={article.published_at}>{columnDate(article.published_at,true)} KST 발행</time></a>{#if article.category}<span>{article.category}</span>{/if}</p>
       {#if article.tags?.length}
-        <nav class="topics" aria-label="같은 주제의 컬럼">
-          {#each article.tags as tag (tag.key)}<a href={columnHref({archive:true,tag:tag.key})} aria-label={tag.label + " 태그의 컬럼 보기"}>#{tag.label}</a>{/each}
-        </nav>
+        <ul class="topics" aria-label="이 글의 핵심 태그">
+          {#each article.tags as tag (tag.key)}
+            <li>{#if tag.count === 1}
+              <span>#{tag.label} <small>1편</small></span>
+            {:else}
+              <a href={columnHref({archive:true,tag:tag.key})} aria-label={tag.label + " 태그의 컬럼 보기"}>#{tag.label}{#if tag.count} <small>{tag.count.toLocaleString("ko-KR")}편</small>{/if}</a>
+            {/if}</li>
+          {/each}
+        </ul>
       {/if}
     </header>
     <nav class="reader-nav" aria-label="글 읽기">
@@ -129,8 +135,11 @@
   .reader-head p,.paper footer { display:flex; flex-wrap:wrap; column-gap:13px; row-gap:3px; }
   .reader-head p { margin:12px 0 0; }
   .reader-head a { color:inherit; text-underline-offset:3px; }
-  .topics { display:flex; flex-wrap:wrap; gap:0 14px; margin-top:5px; }
-  .topics a { display:inline-flex; align-items:center; min-height:44px; max-width:100%; color:var(--fl-accent); font-size:.88rem; text-decoration:none; overflow-wrap:anywhere; }
+  .topics { display:flex; flex-wrap:wrap; align-items:center; gap:0 14px; margin:5px 0 0; padding:0; list-style:none; }
+  .topics li { max-width:100%; color:var(--fl-muted); font-size:.88rem; overflow-wrap:anywhere; }
+  .topics a,.topics span { display:inline-flex; align-items:center; gap:.35em; min-height:44px; max-width:100%; }
+  .topics a { color:var(--fl-accent); text-decoration:none; }
+  .topics small { white-space:nowrap; font-variant-numeric:tabular-nums; }
   .topics a:hover,.topics a:focus-visible { text-decoration:underline; }
   .reader-nav { display:flex; gap:clamp(6px,1.3vw,18px); border-bottom:1px solid var(--fl-line); }
   .reader-nav a { display:inline-flex; min-height:44px; align-items:center; gap:5px; color:var(--fl-muted); padding:0 8px; text-decoration:none; font-size:.92rem; border-bottom:2px solid transparent; font-weight:650; }

@@ -184,6 +184,7 @@ async function addPublishedRelations(file, byId, graph) {
     }
     tags.set(id, local);
   }
+  for (const topic of topics.values()) topic.tag.count = topic.ids.size;
   for (const edge of Array.isArray(snapshot?.edges) ? snapshot.edges : []) {
     const source = byId.get(edge?.source_id), target = byId.get(edge?.target_id);
     if (!source || !target || Date.parse(source.published_at) <= Date.parse(target.published_at) ||

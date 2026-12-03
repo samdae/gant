@@ -226,6 +226,8 @@ test("topic browsing is exact; independently verified answers enter reading and 
   const articles = Object.fromEntries(posts.map(p => [p.post_id, {
     version, tags: [topic, topic, {key:"",label:"무효"}],
   }]));
+  const singleton = {key:"정유마진", label:"정유 마진"};
+  articles["1002"].tags.push(singleton);
   const edge = {source_id:"1002", target_id:"1003", source_version:version, target_version:version,
     question:"어떤 조건에서 운임이 달라졌나?", reason:"두 시기의 물동량과 운임 조건을 비교한다.", kind:"조건 비교",
     private_evidence:"절대 공개하지 않을 원문 발췌"};
@@ -233,11 +235,14 @@ test("topic browsing is exact; independently verified answers enter reading and 
   assert.ok(!(await get(search)).posts.some(p => p.post_id === "1003"));
   await write("relations-public.json", {articles, edges:[]});
   const before = await get("/1002");
-  assert.deepEqual(before.tags, [topic]);
+  assert.deepEqual(before.tags, [{...topic,count:3}, {...singleton,count:1}]);
+  const singletonList = await get("?tag=" + encodeURIComponent(singleton.key));
+  assert.equal(singletonList.tag.count, 1);
+  assert.deepEqual(singletonList.posts.map(p => p.post_id), ["1002"]);
   assert.ok(!before.related.some(p => p.post_id === "1003"));
   const byTag = await get("?tag=" + encodeURIComponent(topic.key) + "&offset=1&limit=1");
   assert.equal(byTag.total, 3);
-  assert.deepEqual(byTag.tag, topic);
+  assert.deepEqual(byTag.tag, {...topic,count:3});
   assert.deepEqual(byTag.posts.map(p => p.post_id), ["1003"]);
   assert.equal((await get("?tag=" + encodeURIComponent("해상"))).total, 0);
   assert.equal((await req("?daily=1&tag=x")).status, 400);
@@ -262,6 +267,7 @@ test("topic browsing is exact; independently verified answers enter reading and 
   assert.deepEqual((await get("/1003")).tags, []);
   assert.ok(!(await get("/1002")).related.some(p => p.post_id === "1003"));
   assert.equal((await get("?tag=" + encodeURIComponent(topic.key))).total, 2);
+  assert.equal((await get("/1001")).tags[0].count, 2);
 });
 
 test("search uses visible full text, graph and current directory membership", async (t) => {

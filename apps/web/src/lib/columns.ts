@@ -2,7 +2,7 @@ import { publicJson } from "./api/publicReads";
 
 export const columnPageSize = 20;
 
-export type ColumnTag = { key: string; label: string };
+export type ColumnTag = { key: string; label: string; count?: number };
 export type ColumnRow = {
   post_id: string;
   title: string;
