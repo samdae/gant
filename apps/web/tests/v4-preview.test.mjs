@@ -29,7 +29,11 @@ test("v4 browser and installed app share a black launch surface", async t => {
   assert.equal(html.match(/<meta name="theme-color" content="([^"]+)"/)?.[1], manifest.theme_color);
   assert.match(html, /<meta name="color-scheme" content="dark"/);
   assert.match(html, /href="\/v4\/gant\.webmanifest"/);
-  assert.match(html, /href="\/v4\/apple-touch-icon\.png"/);
+  const iconVersion = "?v=jade05";
+  assert.ok(html.includes('href="/v4/favicon.svg' + iconVersion + '"'));
+  assert.ok(html.includes('href="/v4/apple-touch-icon.png' + iconVersion + '"'));
+  assert.deepEqual(manifest.icons.map(icon => icon.src), ["gant-192", "gant-512", "gant-maskable-192", "gant-maskable-512"]
+    .map(name => "/v4/" + name + ".png" + iconVersion));
 });
 
 test("v4 groups both insight readers and their deep links in the same menu section", async t => {
@@ -128,6 +132,9 @@ test("v4 serves independent install assets and switches complete releases", asyn
   await writeFile(join(dist, "assets", css), "body {}");
   await writeFile(join(dist, "assets", older), "const n = 1;");
   await writeFile(join(dist, "index.html"), shell(older));
+  const currentManifest = JSON.parse(await readFile(join(dist, "gant.webmanifest"), "utf8"));
+  const legacyIcons = currentManifest.icons.map(icon => ({...icon, src: icon.src.split("?")[0]}));
+  await writeFile(join(dist, "gant.webmanifest"), JSON.stringify({...currentManifest, icons: legacyIcons}));
   const sharePath = "/v4/market-insights/2026-12-03/alphabet";
   const shares = [
     {path: "/v4/market-insights", title: "시황 인사이트 · GANT", description: "2026-12-03 · 5편"},
@@ -196,7 +203,8 @@ test("v4 serves independent install assets and switches complete releases", asyn
     assert.equal(bytes.readUInt32BE(16), size);
     assert.equal(bytes.readUInt32BE(20), size);
   }
-  await writeFile(join(dist, "index.html"), shell(newer));
+  await writeFile(join(dist, "index.html"), shell(newer).replace("/v4/favicon.svg", "/v4/favicon.svg?v=jade05"));
+  await writeFile(join(dist, "gant.webmanifest"), JSON.stringify(currentManifest));
   await assert.rejects(publish(runtime, dist), /Missing assets/);
   assert.match(await (await request("/v4/")).text(), /index-11111111/);
   await writeFile(join(dist, "assets", newer), "const n = 2;");
@@ -208,6 +216,14 @@ test("v4 serves independent install assets and switches complete releases", asyn
   assert.notEqual(first, second);
   assert.match(await (await request("/v4/")).text(), /index-22222222/);
   assert.equal(await (await request("/icon.svg")).text(), updatedIcon);
+  assert.equal(await (await request("/v4/favicon.svg?v=jade05")).text(), updatedIcon);
+  for (const icon of currentManifest.icons) {
+    const response = await request(icon.src);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), "image/png");
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), await readFile(new URL(icon.src.slice("/v4/".length).split("?")[0], pwa)));
+  }
+  assert.ok((await (await request(sharePath)).text()).includes('content="https://lab.daehun.app/v4/gant-512.png?v=jade05"'));
   assert.match(await (await request(sharePath)).text(), /새로 발행한 제목/);
   assert.equal((await request("/v4/assets/" + older)).status, 200);
   const head = await request("/v4/assets/" + newer, {method:"HEAD"});

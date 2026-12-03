@@ -16,6 +16,8 @@ export default defineConfig(({ mode }) => {
   ];
   const installAsset = (name: string) => readFileSync(name === "gant-sw.js" ?
     new URL("./lab-pwa/gant-sw.js", import.meta.url) : new URL(name, folder));
+  const iconVersion = v4 ? new URL(JSON.parse(installAsset("gant.webmanifest").toString()).icons[0].src, "https://lab.daehun.app").search : "";
+  const markUrl = "/v4/favicon.svg" + iconVersion;
   const previewApi = {
     "/v4/data/columns": "http://127.0.0.1:8035",
     "/api/": "http://127.0.0.1:8025",
@@ -24,7 +26,10 @@ export default defineConfig(({ mode }) => {
   };
   return {
     base: v4 ? "/v4/" : "/",
-    define: v4 ? { "import.meta.env.VITE_FORECAST_LAB": JSON.stringify("1") } : undefined,
+    define: v4 ? {
+      "import.meta.env.VITE_FORECAST_LAB": JSON.stringify("1"),
+      "import.meta.env.VITE_V4_MARK_URL": JSON.stringify(markUrl),
+    } : undefined,
     css: lab ? {
       postcss: { plugins: [{
         postcssPlugin: "workspace-local-fonts",
@@ -82,9 +87,10 @@ export default defineConfig(({ mode }) => {
           const access = v4 ? '<meta name="forecast-console-access" content="public-readonly">' : "";
           return html
             .replace('<html lang="en">', `<html lang="ko" class="${workspaceClass}">`)
+            .replace(/href="(?:\/v4)?\/favicon\.svg"/, v4 ? `href="${markUrl}"` : 'href="/favicon.svg"')
             .replace(/(<meta name="viewport"\s+content=")[^"]*/, '$1width=device-width, initial-scale=1, viewport-fit=cover')
             .replace('<meta name="theme-color" content="#0d0f13" />', `<meta name="theme-color" content="${tint}" />\n  <meta name="color-scheme" content="dark" />`)
-            .replace("</head>", `${access}<link rel="manifest" href="${iconBase}gant.webmanifest" crossorigin="use-credentials" />\n<link rel="apple-touch-icon" sizes="180x180" href="${iconBase}apple-touch-icon.png" />\n</head>`)
+            .replace("</head>", `${access}<link rel="manifest" href="${iconBase}gant.webmanifest" crossorigin="use-credentials" />\n<link rel="apple-touch-icon" sizes="180x180" href="${iconBase}apple-touch-icon.png${iconVersion}" />\n</head>`)
             .replace("<title>GANT</title>", v4 ? "<title>GANT v4 · 예측 연구실</title>" : "<title>GANT &middot; Forecast Lab</title>")
             .replace(/<link\b[^>]*https:\/\/fonts\.(?:googleapis|gstatic)\.com[^>]*>\s*/g, "");
         },

@@ -26,6 +26,7 @@ const releaseId = /^[a-f0-9]{64}$/;
 const shareManifest = "market-share.json";
 const sharePathPattern = /^\/v4\/market-insights(?:\/\d{4}-\d{2}-\d{2}\/[a-z0-9-]+)?\/?$/;
 const publicOrigin = "https://lab.daehun.app";
+const faviconLink = /href="\/v4\/favicon\.svg(\?v=[\w-]+)?"/;
 const installFiles = new Set([
   "index.html", "favicon.svg", "gant.webmanifest", "gant-sw.js", "apple-touch-icon.png",
   "gant-192.png", "gant-512.png", "gant-maskable-192.png", "gant-maskable-512.png",
@@ -44,7 +45,7 @@ const securityHeaders = {
 
 function shellAssets(html) {
   if (!html.includes('name="forecast-console-access" content="public-readonly"')
-      || !html.includes('href="/v4/gant.webmanifest"') || !html.includes('href="/v4/favicon.svg"')) {
+      || !html.includes('href="/v4/gant.webmanifest"') || !faviconLink.test(html)) {
     throw Error("Expected the public /v4/ shell. Build with npm run build:v4.");
   }
   const links = [...html.matchAll(/(?:src|href)="\/v4\/assets\/([^"]+)"/g)].map(match => match[1]);
@@ -61,6 +62,7 @@ function shareHtml(shell, page) {
   const url = escapeHtml(publicOrigin + page.path);
   const title = escapeHtml(page.title);
   const description = escapeHtml(page.description);
+  const iconVersion = shell.match(faviconLink)?.[1] ?? "";
   const metadata = [
     '<link rel="canonical" href="' + url + '">',
     '<meta name="description" content="' + description + '">',
@@ -70,7 +72,7 @@ function shareHtml(shell, page) {
     '<meta property="og:title" content="' + title + '">',
     '<meta property="og:description" content="' + description + '">',
     '<meta property="og:url" content="' + url + '">',
-    '<meta property="og:image" content="' + publicOrigin + '/v4/gant-512.png">',
+    '<meta property="og:image" content="' + publicOrigin + '/v4/gant-512.png' + iconVersion + '">',
     '<meta property="og:image:type" content="image/png">',
     '<meta property="og:image:width" content="512">',
     '<meta property="og:image:height" content="512">',
@@ -120,7 +122,7 @@ export async function publish(runtime, dist) {
   const links = shellAssets(files.get("index.html").toString());
   const manifest = JSON.parse(files.get("gant.webmanifest"));
   if (manifest.id !== prefix || manifest.scope !== prefix || manifest.start_url !== "/v4/#/dashboard"
-      || !manifest.icons.every(icon => icon.src.startsWith(prefix) && installFiles.has(icon.src.slice(prefix.length)))) {
+      || !manifest.icons.every(icon => /^\/v4\/gant-(?:maskable-)?(?:192|512)\.png(?:\?v=[\w-]+)?$/.test(icon.src))) {
     throw Error("Invalid v4 install scope");
   }
   await mkdir(join(runtime, "assets"), { recursive: true });
