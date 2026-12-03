@@ -1,12 +1,12 @@
-# G-ANT
+# GANT
 
 [GANT 공개 뷰어](https://lab.daehun.app/) · [관리자 콘솔](https://check.daehun.app/)
 
-## GANT v4 · 검정·비취 공개 뷰어
+## GANT 공개 뷰어
 
-[대시보드 열기](https://lab.daehun.app/v4/#/dashboard) · [리포트](https://lab.daehun.app/v4/#/reports) · [연구 사례](https://lab.daehun.app/v4/#/research) · [컬럼인사이트 데일리](https://lab.daehun.app/v4/#/columns)
+[대시보드 열기](https://lab.daehun.app/v4/#/dashboard) · [리포트](https://lab.daehun.app/v4/#/reports) · [연구 사례](https://lab.daehun.app/v4/#/research) · [인사이트](https://lab.daehun.app/v4/market-insights) · [컬럼인사이트 데일리](https://lab.daehun.app/v4/#/columns)
 
-웹과 설치 앱은 대시보드에서 시작한다. 첫 카드에서 최신 컬럼과 시황 대표 글을 열 수 있다. 시황 첫 호는 2026년 12월 3일 자료를 기준으로 검색·AI, 데이터센터 금융, 결제, 서버 메모리, 자동차 해운을 다룬다. [시황 인사이트 공유 링크](https://lab.daehun.app/v4/market-insights)
+웹과 설치 앱은 대시보드에서 시작한다. 첫 카드에서 인사이트의 대표 글을, 그 아래에서 최신 컬럼을 열 수 있다. 인사이트 첫 호는 2026년 12월 3일 자료를 기준으로 검색·AI, 데이터센터 금융, 결제, 서버 메모리, 자동차 해운을 다룬다.
 
 컬럼 상세의 ‘연재 목차’를 펼치면 본편과 외전을 한곳에서 읽을 수 있다. [아파트 이야기 6편에서 목차 열기](https://lab.daehun.app/v4/#/columns/224501339118)
 
@@ -14,7 +14,7 @@
 
 컬럼인사이트는 발행일별로 글의 요약, 에이전트의 해석, 다음에 확인할 점을 제공한다. 핵심 태그를 누르면 같은 주제의 컬럼을 모아 볼 수 있다. ‘함께 읽기’에서는 원작자가 인용한 글과 GANT가 양쪽 근거를 확인한 글을 살펴본다. 검증한 글에는 무슨 원인이 보완됐고 어떤 조건이 판단을 바꾸는지 카드 안에 적는다. 궁금하면 출발점이 된 질문을 펼치거나 연결된 글을 연다. [컬럼 보관함](https://lab.daehun.app/v4/#/columns?view=archive) · [수집 운영 문서](docs/v4/OPERATIONS.md#컬럼인사이트-수집)
 
-이 브랜치 `codex/gant-v4`는 v3의 `gant-v3-preview.10`에서 분기했다. 리포트를 열면 직전 회차와 판단이 달라진 종목을 먼저 볼 수 있다. 관심 회사를 골라 두 회차의 판단과 이번 근거를 읽거나 해당 회차의 원문으로 이동한다. 연구·대시보드·모의계좌와 나머지 기능은 탐색 막대와 전체 메뉴에서 연다. 자료와 인용은 v3의 공개 조회 경로에서 가져오며, 예측 발행과 모의매매 예약은 v2에서 실행한다. 제품 변경과 함께 기획·설계 및 배포 절차를 유지한다. [제품 기획](PRODUCT.md) · [화면 설계](DESIGN.md) · [Windows 배포](docs/v4/OPERATIONS.md)
+이 브랜치 `codex/gant-v4`는 v3의 `gant-v3-preview.10`에서 분기했다. 리포트는 원화·달러 종목을 함께 보여주며 직전 회차와 판단이 달라진 종목을 먼저 표시한다. 관심 회사를 골라 두 회차의 판단과 이번 근거를 읽거나 해당 회차의 원문으로 이동한다. 연구·대시보드·모의계좌와 나머지 기능은 탐색 막대와 전체 메뉴에서 연다. 자료와 인용은 v3의 공개 조회 경로에서 가져오며, 예측 발행과 모의매매 예약은 v2에서 실행한다. 제품 변경과 함께 기획·설계 및 배포 절차를 유지한다. [제품 기획](PRODUCT.md) · [화면 설계](DESIGN.md) · [Windows 배포](docs/v4/OPERATIONS.md)
 
 ## GANT v3 · 이전 버전
 

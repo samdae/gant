@@ -65,7 +65,8 @@
   });
 
   $: showMode = ["/dashboard", "/portfolio", "/positions"].includes($location) || $location.startsWith("/trade/");
-  $: showCurrency = ["/dashboard", "/portfolio", "/positions", "/reports", "/retrospective", "/schedules"].includes($location);
+  $: showCurrency = ["/dashboard", "/portfolio", "/positions", "/retrospective", "/schedules"].includes($location)
+    || (!isV4Viewer && $location === "/reports");
 
   $: marketEntry = isV4Viewer && $location === "/" ? marketPathParams(window.location.pathname) : null;
   let lastLocation = "";

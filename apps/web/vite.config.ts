@@ -71,8 +71,8 @@ export default defineConfig(({ mode }) => {
           if (v4) {
             const {date, topics} = marketInsightEdition;
             const pages = [
-              {path: marketInsightHref(), title: "시황 인사이트 · GANT", description: date + " 기준 · " + topics.map(topic => topic.sector).join(", ")},
-              ...topics.map(topic => ({path: marketInsightHref(topic.slug), title: topic.title + " · GANT 시황 인사이트", description: topic.intro})),
+              {path: marketInsightHref(), title: "인사이트 · GANT", description: date + " 기준 · " + topics.map(topic => topic.sector).join(", ")},
+              ...topics.map(topic => ({path: marketInsightHref(topic.slug), title: topic.title + " · 인사이트 · GANT", description: topic.intro})),
             ];
             this.emitFile({type: "asset", fileName: "market-share.json", source: JSON.stringify(pages)});
           }
@@ -84,14 +84,14 @@ export default defineConfig(({ mode }) => {
           const iconBase = v4 ? "/v4/" : "/";
           const tint = v4 ? "#000000" : "#18191b";
           const workspaceClass = v4 ? "gant-workspace gant-v4" : "gant-workspace";
-          const access = v4 ? '<meta name="forecast-console-access" content="public-readonly">' : "";
+          const access = v4 ? '<meta name="forecast-console-access" content="public-readonly">\n<meta name="apple-mobile-web-app-title" content="GANT">\n' : "";
           return html
             .replace('<html lang="en">', `<html lang="ko" class="${workspaceClass}">`)
             .replace(/href="(?:\/v4)?\/favicon\.svg"/, v4 ? `href="${markUrl}"` : 'href="/favicon.svg"')
             .replace(/(<meta name="viewport"\s+content=")[^"]*/, '$1width=device-width, initial-scale=1, viewport-fit=cover')
             .replace('<meta name="theme-color" content="#0d0f13" />', `<meta name="theme-color" content="${tint}" />\n  <meta name="color-scheme" content="dark" />`)
             .replace("</head>", `${access}<link rel="manifest" href="${iconBase}gant.webmanifest" crossorigin="use-credentials" />\n<link rel="apple-touch-icon" sizes="180x180" href="${iconBase}apple-touch-icon.png${iconVersion}" />\n</head>`)
-            .replace("<title>GANT</title>", v4 ? "<title>GANT v4 · 예측 연구실</title>" : "<title>GANT &middot; Forecast Lab</title>")
+            .replace("<title>GANT</title>", v4 ? "<title>GANT</title>" : "<title>GANT &middot; Forecast Lab</title>")
             .replace(/<link\b[^>]*https:\/\/fonts\.(?:googleapis|gstatic)\.com[^>]*>\s*/g, "");
         },
       },

@@ -3,8 +3,8 @@ import { marketIndexPath, marketPathParams } from "./marketInsightPaths";
 
 export const homeRoute = isV4Viewer ? "/dashboard" : "/reports";
 export const insightPages = [
+  { route: "/market-insights", label: "인사이트" },
   { route: "/columns", label: "컬럼인사이트" },
-  { route: "/market-insights", label: "시황 인사이트" },
 ] as const;
 
 export const sections = [

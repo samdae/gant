@@ -7,18 +7,16 @@
     probability,
     type CaseRow,
   } from "../lib/researchEvidence";
-  import { currencyFilter } from "../stores/currency";
   import { instrumentName, tickerNames } from "../stores/tickerNames";
   import { tickerMatcher } from "../lib/tickerSearch";
   import InstrumentLabel from "./InstrumentLabel.svelte";
 
   export let query = "";
+  export let market: "" | "kr" | "us" = "";
   type ForecastTicker = Pick<CaseRow, "id" | "ticker" | "market" | "data_session" | "forecast_probabilities">;
   let rows: ForecastTicker[] = [];
   let busy = true, error = false;
   let current: AbortController;
-  $: market =
-    $currencyFilter === "USD" ? "us" : $currencyFilter === "KRW" ? "kr" : "";
   $: matchesSearch = tickerMatcher(query);
   $: visible = rows.filter((row) => (!market || row.market === market) &&
     matchesSearch(row.ticker, instrumentName(row.ticker, $tickerNames)),

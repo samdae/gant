@@ -4,7 +4,7 @@
   import DecisionBadge from "../components/DecisionBadge.svelte";
   import ReportRounds from "../components/ReportRounds.svelte";
   import ForecastReportList from "../components/ForecastReportList.svelte";
-  import { isForecastLab } from "../lib/workspace";
+  import { isForecastLab, isV4Viewer } from "../lib/workspace";
   import { onMount, onDestroy } from "svelte";
   import ReportPulse from "../components/ReportPulse.svelte";
   import type { PulseRow } from "../lib/reportPulse";
@@ -43,7 +43,7 @@
   let loading = true;
   let error = "";
 
-  const usePulse = isForecastLab && import.meta.env.BASE_URL === "/v4/";
+  const usePulse = isForecastLab && isV4Viewer;
   let pulse: PulseRow[] = [];
   let pulseError = false;
   let request: AbortController;
@@ -105,7 +105,8 @@
     loadTickers();
   }
 
-  $: filteredTickers = tickers.filter((t) => matchesCurrency(t.ticker, $currencyFilter));
+  $: reportCurrency = isV4Viewer ? "ALL" : $currencyFilter;
+  $: filteredTickers = tickers.filter((t) => matchesCurrency(t.ticker, reportCurrency));
   $: matchesSearch = tickerMatcher(query);
   $: published = filteredTickers.filter((t) => t.report_count > 0).sort((a,b) => Date.parse(b.latest_at) - Date.parse(a.latest_at));
   $: visibleTickers = published.filter((t) =>
@@ -150,7 +151,7 @@
             <input type="search" bind:value={query} aria-label="티커 또는 종목명 검색" placeholder="회사명 또는 티커 검색" />
           </label></div>
       {#if kind === "forecast"}
-      <ForecastReportList {query} />
+      <ForecastReportList {query} market={reportCurrency === "KRW" ? "kr" : reportCurrency === "USD" ? "us" : ""} />
       {:else}
       {#if !loading && !error}
         {#if pulseError}

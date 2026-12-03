@@ -19,7 +19,7 @@
     },
   ];
   const [research, reports, dashboard, portfolio] = tabs;
-  const insight = { href: insightPages[0].route, label: "인사이트", icon: "columns" };
+  const insight = { href: insightPages[0].route, label: insightPages[0].label, icon: "market-insights" };
   const insightStorageKey = "gant.v4.last-insight-route";
   function savedInsightRoute(): string {
     if (isV4Viewer) {

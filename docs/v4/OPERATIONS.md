@@ -98,14 +98,14 @@ Windows 터널 구성은 `%LOCALAPPDATA%\TradingAgentsDeploy\tunnel.yml`에 있�
 
 공개 호스트의 `/favicon.svg`와 `/icon.svg`는 활성 v4 파비콘을, `/favicon.ico`는 같은 릴리스의 192px PNG를 제공한다. `/apple-touch-icon.png`와 `/apple-touch-icon-precomposed.png`는 활성 Apple touch 아이콘을 제공한다.
 
-공개 v4 로고 원본은 `apps/web/v4-pwa/favicon.svg`다. 설치 아이콘을 바꿀 때는 같은 폴더의 일반·마스크형 PNG와 Apple touch PNG를 다시 내고 `gant.webmanifest`의 네 아이콘 주소에 새 버전을 붙인다. 현재 버전은 `?v=jade05`다. 헤더, 파비콘, Apple touch, 시황 공유 카드도 이 버전을 사용한다. 매니페스트 주소와 앱 ID는 유지해야 기존 설치 앱이 아이콘 변경을 감지할 수 있다.
+공개 v4 로고 원본은 `apps/web/v4-pwa/favicon.svg`다. 설치 아이콘을 바꿀 때는 같은 폴더의 일반·마스크형 PNG와 Apple touch PNG를 다시 내고 `gant.webmanifest`의 네 아이콘 주소에 새 버전을 붙인다. 흑요석 G의 아이콘 버전은 `?v=obsidian02`다. 헤더, 파비콘, Apple touch, 시황 공유 카드도 이 버전을 사용한다. 매니페스트 주소와 앱 ID는 유지해야 기존 설치 앱이 아이콘 변경을 감지할 수 있다.
 
 분석이 돌고 있을 때 대시보드의 대기 건수를 공개 `/workspace-api/queue?scope=schedules`의 `pending` 목록 길이와 대조한다. 화면의 총계는 완료·실행 중·대기·건너뜀·실패의 합이다. 예약 보기의 대기열도 같은 분석 목록을 사용한다. 작업이 다음 종목으로 넘어가는 시각에는 두 조회 사이에 수치가 바뀔 수 있다.
 
 순차 배포에서는 먼저 8024·8025의 조회 서버를 갱신한 뒤 v4 화면을 게시한다. 8014가 이전 버전이면 화면은 일정별 회차, 같은 다음 실행 시각의 종목 목록, 현재 대기열이 서로 일치하는 배치에서 대기 수를 보완한다. 자료가 어긋나면 집계 확인이 필요하다고 표시한다. 8014 교체 후 `schedules/summary`에 `"pending_source":"queue"`가 오면 화면은 해당 집계를 그대로 쓴다.
 
 1. 로컬 정적 서버의 `/v4/`와 `/v4/gant.webmanifest`가 200인지 확인한다. 공개 주소에서는 리포트 목록과 회사별 회차·뉴스 출처를 열고, 개발자 도구에서 조회 요청이 같은 출처의 루트 API로 가는지 확인한다. 8035만 단독 열면 원본 API는 제공되지 않는다.
-2. 공개 v4의 매니페스트 `id`, `scope`는 `/v4/`, 시작 URL은 `/v4/#/dashboard`다. 기본 주소와 설치 시작 URL에서 대시보드 제목 바로 아래에 컬럼인사이트가 표시되는지 확인한다. 명시적으로 연 `#/reports`와 개별 글 링크는 각각 지정된 화면을 연다. 네 가지 일반·마스크형 아이콘과 Apple touch 아이콘을 열 수 있어야 한다. `/v4/gant-sw.js`의 `Service-Worker-Allowed`는 `/v4/`이며 루트에서 설치한 v3와 별도의 앱이다.
+2. 공개 v4의 매니페스트 `id`, `scope`는 `/v4/`, 시작 URL은 `/v4/#/dashboard`다. 기본 주소와 설치 시작 URL에서 대시보드 제목 아래에 인사이트와 컬럼인사이트 카드가 차례로 표시되는지 확인한다. 매니페스트의 `name`, `short_name`은 모두 `GANT`다. 명시적으로 연 `#/reports`와 개별 글 링크는 각각 지정된 화면을 연다. 네 가지 일반·마스크형 아이콘과 Apple touch 아이콘을 열 수 있어야 한다. `/v4/gant-sw.js`의 `Service-Worker-Allowed`는 `/v4/`이며 루트에서 설치한 v3와 별도의 앱이다.
    HTML의 `theme-color`, 매니페스트의 `theme_color`와 `background_color`는 모두 `#000000`이다. 스크롤한 리포트에서 전체 메뉴를 열고, 연구 사례의 시장 목록과 날짜 달력도 열어 글래스 표면을 확인한다. 투명도 줄이기 환경에서는 같은 창들이 불투명한 검정 표면으로 표시된다.
 3. 인증 없이 `https://lab.daehun.app/`에서 v4를 읽을 수 있고 `https://check.daehun.app/`은 비로그인 요청을 Cloudflare Access 로그인으로 보내는지 확인한다. 공개 호스트의 `/#/research`와 `/research/?case=<사례 ID>`가 해당 화면으로 이동하는지 확인한다. 원본 준비 상태는 `http://127.0.0.1:8025/ready`를 조회한다. 로컬 개발 서버는 `npm --prefix apps/web run dev:v4 -- --host 127.0.0.1`로 열고 표시된 주소의 `/v4/`에 접속한다.
 
@@ -155,11 +155,11 @@ uv run --no-project --with playwright scripts/check-v4-segment-layout.py https:/
 
 2026년 12월 3일 공개 주소를 `lab.daehun.app`, 관리자 주소를 `check.daehun.app`으로 정리했다. 관리자 Access 앱의 허용 정책과 audience를 유지했다. 공개 리포트 GET 200, 쓰기 요청 405, 관리자 화면·API의 비로그인 요청 302를 외부에서 확인했다. 시황 지면과 다섯 주제의 카카오 공유용 메타데이터는 공개 주소를 가리킨다. 이전 GANT 주소 `daehun.app`, `research.daehun.app`, `v3.daehun.app`의 터널 규칙과 CNAME을 제거했다.
 
-## 시황 인사이트 발행
+## 인사이트 발행
 
-시황 인사이트는 일일 컬럼 수집과 별도로 편집·발행한다. 첫 호는 2026년 12월 3일 기준으로 확정한 다섯 편이다. 뷰어는 [공개 문안과 인용 목록](../../apps/web/src/lib/marketInsights.ts)을 빌드에 포함한다. 발행 절차는 위의 v4 정적 빌드와 게시를 따른다. 원문별 독해 기록, 후보·검증 파일은 로컬 연구 자료로 보관한다.
+인사이트는 일일 컬럼 수집과 별도로 편집·발행한다. 첫 호는 2026년 12월 3일 기준으로 확정한 다섯 편이다. 뷰어는 [공개 문안과 인용 목록](../../apps/web/src/lib/marketInsights.ts)을 빌드에 포함한다. 발행 절차는 위의 v4 정적 빌드와 게시를 따른다. 원문별 독해 기록, 후보·검증 파일은 로컬 연구 자료로 보관한다.
 
-배포 확인 시 공개 대시보드에서 컬럼 미리보기 아래 대표 시황 표제를 누른다. 휴대폰의 하단 ‘인사이트’와 전체 메뉴의 두 지면, 주제 선택, 출처의 컬럼 상세 및 리포트 링크도 확인한다. 카카오톡 등 외부 공유에는 아래 일반 경로를 쓴다. 첫 HTTP 응답의 HTML에서 해당 지면의 `og:title`, `og:url`, `og:image`를 확인한다. 주제 공유 주소를 새 창에 붙이거나 새로고침해도 그 날짜의 글을 열어야 한다. [지면 공유 주소](https://lab.daehun.app/v4/market-insights) · [검색·AI 주제 공유 주소](https://lab.daehun.app/v4/market-insights/2026-12-03/alphabet)
+배포 확인 시 공개 대시보드 첫 카드에서 대표 표제를 눌러 인사이트로 진입한다. 주제 선택에 발행 연·월이 한 줄로 표시되는지 확인한다. 휴대폰의 하단 ‘인사이트’와 전체 메뉴의 두 지면, 주제 선택, 출처의 컬럼 상세 및 리포트 링크도 확인한다. 카카오톡 등 외부 공유에는 아래 일반 경로를 쓴다. 첫 HTTP 응답의 HTML에서 해당 지면의 `og:title`, `og:url`, `og:image`를 확인한다. 주제 공유 주소를 새 창에 붙이거나 새로고침해도 그 날짜의 글을 열어야 한다. [지면 공유 주소](https://lab.daehun.app/v4/market-insights) · [검색·AI 주제 공유 주소](https://lab.daehun.app/v4/market-insights/2026-12-03/alphabet)
 
 ## 컬럼인사이트 수집
 

@@ -2,7 +2,7 @@
   export let name: string;
   export let size = 19;
   const paths: Record<string, string> = {
-    "market-insights": "M3 4v16h18 M6 14l4-5 4 3 6-7 M16 5h4v4",
+    "market-insights": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M16.5 7.5l-2.7 6.3-6.3 2.7 2.7-6.3z",
     columns: "M3 5.5c3-1 6.5-.5 9 1.5 2.5-2 6-2.5 9-1.5v13c-3-1-6.5-.5-9 1.5-2.5-2-6-2.5-9-1.5z M12 7v13",
     search: "M21 21l-5-5 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0",
     arrow: "M4 12h15m-6-6 6 6-6 6",

@@ -9,6 +9,8 @@
   export let params: { edition?: string; topic?: string } = {};
 
   const { topics, date } = marketInsightEdition;
+  const [year, month] = date.split("-");
+  const issueLabel = `${year.slice(-2)}년 ${Number(month)}월 호`;
   const topicOptions = topics.map(topic => ({ value: topic.slug, label: topic.sector }));
   $: editionAvailable = !params?.edition || params.edition === date;
   $: article = !editionAvailable ? undefined
@@ -16,25 +18,25 @@
 </script>
 
 <svelte:head>
-  <title>{article ? article.title + " · " : ""}시황 인사이트 · GANT</title>
+  <title>{article ? article.title + " · " : ""}인사이트 · GANT</title>
 </svelte:head>
 
 <div class="column-page market-page">
   <InsightTabs section="market" />
   <header class="column-heading">
-    <h1>시황 인사이트</h1>
+    <h1>인사이트</h1>
     {#if editionAvailable}
       <time datetime={date}>{columnDate(date)} 기준 · {topics.length}편</time>
     {/if}
   </header>
 
   {#if !article}
-    <p class="missing">{editionAvailable ? "이 발행본에 없는 주제입니다." : "이 날짜의 시황 인사이트를 찾을 수 없습니다."}
+    <p class="missing">{editionAvailable ? "이 발행본에 없는 주제입니다." : "이 날짜의 인사이트를 찾을 수 없습니다."}
       <a href={marketInsightHref()}>최근 발행본 보기</a></p>
   {:else}
     <div class="mobile-topics">
-      <label for="market-topic">이번 호의 주제</label>
-      <SelectMenu id="market-topic" value={article.slug} options={topicOptions}
+      <label for="market-topic">{issueLabel}</label>
+      <SelectMenu id="market-topic" value={article.slug} options={topicOptions} ariaLabel={issueLabel + " 주제 선택"}
         panelAlign="end" on:change={event => window.location.assign(marketInsightHref(event.detail))} />
     </div>
 
@@ -100,8 +102,8 @@
         </article>
       {/key}
       <aside>
-        <h2>이번 호의 주제</h2>
-        <nav aria-label="이번 호의 주제">
+        <h2>{issueLabel}</h2>
+        <nav aria-label={issueLabel + " 주제"}>
           {#each topics as topic}
             <a href={marketInsightHref(topic.slug)} aria-current={article.slug === topic.slug ? "page" : undefined}>
               <span>{topic.sector}<small>{topic.subtitle}</small></span>
@@ -159,7 +161,7 @@
   .source-excerpt blockquote { margin:6px 0; font-size:.94rem; line-height:1.7; }
   .sources a:hover, aside a:hover { color:var(--fl-accent); }
   aside { position:sticky; top:85px; }
-  aside h2 { padding-bottom:14px; border-bottom:1px solid var(--fl-line); font-size:1.08rem; }
+  aside h2 { padding-bottom:14px; border-bottom:1px solid var(--fl-line); font-size:1.08rem; white-space:nowrap; }
   aside a { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:13px; color:var(--fl-ink); border-bottom:1px solid var(--fl-line); font-size:1rem; font-weight:650; text-decoration:none; }
   aside small { margin-top:3px; }
   aside a :global(svg) { visibility:hidden; flex:none; }
@@ -172,8 +174,9 @@
     time { font-size:.76rem; }
     .reading-layout { display:block; padding-top:21px; }
     aside { display:none; }
-    .mobile-topics { display:flex; justify-content:space-between; align-items:center; gap:8px; min-height:50px; border-bottom:1px solid var(--fl-line); }
-    .mobile-topics label { color:var(--fl-muted); font-size:.86rem; }
+    .mobile-topics { display:grid; grid-template-columns:max-content minmax(0,1fr); align-items:center; gap:12px; min-height:50px; border-bottom:1px solid var(--fl-line); }
+    .mobile-topics label { color:var(--fl-muted); font-size:.86rem; white-space:nowrap; }
+    .mobile-topics :global(.select-menu) { justify-self:end; max-width:100%; }
     .mobile-topics :global(.select-trigger) { gap:8px; padding-inline:8px; border:0; background:transparent; color:var(--fl-accent); }
     article h2 { font-size:clamp(1.65rem,6.9vw,2.4rem); line-height:1.32; }
     article .intro { font-size:1rem; margin:13px 0 18px; }
