@@ -230,6 +230,7 @@ test("topic browsing is exact; independently verified answers enter reading and 
   articles["1002"].tags.push(singleton);
   const edge = {source_id:"1002", target_id:"1003", source_version:version, target_version:version,
     question:"어떤 조건에서 운임이 달라졌나?", reason:"두 시기의 물동량과 운임 조건을 비교한다.", kind:"조건 비교",
+    insight:"선복이 충분한 시기에는 물동량이 늘어도 운임이 덜 오른다.",
     private_evidence:"절대 공개하지 않을 원문 발췌"};
   const search = "?q=" + encodeURIComponent("첫");
   assert.ok(!(await get(search)).posts.some(p => p.post_id === "1003"));
@@ -247,7 +248,7 @@ test("topic browsing is exact; independently verified answers enter reading and 
   assert.equal((await get("?tag=" + encodeURIComponent("해상"))).total, 0);
   assert.equal((await req("?daily=1&tag=x")).status, 400);
   await write("relations-public.json", {articles, edges:[
-    edge, edge, {...edge,target_id:"1001"}, {...edge,source_id:"1003",target_id:"1002"},
+    edge, edge, {...edge,target_id:"1001",insight:edge.reason}, {...edge,source_id:"1003",target_id:"1002"},
     {...edge,source_id:"1003",target_id:"1001",source_version:"c".repeat(64)},
     {...edge,source_id:"1003",target_id:"1001",kind:"명칭만 일치"},
     {...edge,target_id:"9999"},
@@ -255,9 +256,11 @@ test("topic browsing is exact; independently verified answers enter reading and 
   const source = await get("/1002"), target = await get("/1003");
   assert.deepEqual(source.related.map(p => p.post_id).sort(), ["1001","1003"]);
   assert.equal(source.related.find(p => p.post_id === "1001").kind, "저자 직접 링크");
+  assert.equal(source.related.find(p => p.post_id === "1001").verification.insight, undefined);
   assert.deepEqual(source.related.find(p => p.post_id === "1003").verification,
-    {direction:"outgoing",kind:edge.kind,question:edge.question,reason:edge.reason});
-  assert.equal(target.later_related[0].verification.direction, "incoming");
+    {direction:"outgoing",kind:edge.kind,question:edge.question,reason:edge.reason,insight:edge.insight});
+  assert.deepEqual(target.later_related[0].verification,
+    {direction:"incoming",kind:edge.kind,question:edge.question,reason:edge.reason,insight:edge.insight});
   assert.ok(!target.related[0].verification);
   assert.ok(!JSON.stringify(source).includes(edge.private_evidence));
   assert.ok((await get(search + "&tag=" + encodeURIComponent(topic.key))).posts.find(p => p.post_id === "1003").channels.includes("그래프"));
@@ -306,7 +309,9 @@ test("a relation backfill updates a warm search worker without interrupting an i
       {source_id:"1002", target_id:"1003", source_version:version, target_version:version,
        question:"운임은 왜 달라졌나?", reason:"공급 조건을 대조한다.", kind:"조건 비교"},
     ]});
-    assert.ok((await get("/1002")).related.some(p => p.post_id === "1003"));
+    const legacy = (await get("/1002")).related.find(p => p.post_id === "1003");
+    assert.equal(legacy.verification.reason, "공급 조건을 대조한다.");
+    assert.equal(legacy.verification.insight, undefined);
   } finally { release(); }
   assert.ok((await pending).posts.find(p => p.post_id === "1003").channels.includes("그래프"));
 });

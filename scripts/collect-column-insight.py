@@ -376,7 +376,28 @@ def run(root):
         write(archive / "runs" / f"{run_name}.json", status)
 
 
-def enrich(archive, comments=None, relations=None):
+def daily_reading_notes(archive, upgrade=None):
+    # The collector holds .collector.lock from before collection through this checkpoint.
+    path = archive / "relation-insights-status.json"
+    started = now()
+    day = started[:10]
+    if path.exists() and read(path).get("day") == day:
+        return
+    report = {"day": day, "phase": "running", "started_at": started, "limit": 24}
+    write(path, report)
+    try:
+        if upgrade is None:
+            from column_relation_insights import historical_batch
+            upgrade = historical_batch
+        report.update(upgrade(archive, limit=report["limit"]), phase="complete")
+    except Exception as error:
+        # Source and relation publication already succeeded. Keep the optional batch retryable next day.
+        report.update(phase="failed", error=type(error).__name__)
+    report["ended_at"] = now()
+    write(path, report)
+
+
+def enrich(archive, comments=None, relations=None, insights=None):
     from column_comments import sync_comments
     from column_relations import daily_relations
 
@@ -385,8 +406,10 @@ def enrich(archive, comments=None, relations=None):
     with ThreadPoolExecutor(max_workers=2) as pool:
         comment_job = pool.submit(comments or sync_comments, archive, batch_size=1, workers=2)
         relation_job = pool.submit(relations or daily_relations, archive)
-        for job in (comment_job, relation_job):
-            job.result()
+        comment_job.result()
+        status = relation_job.result()
+    if status and status["phase"] in ("complete", "partial"):
+        daily_reading_notes(archive, insights)
 
 
 def main():

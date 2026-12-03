@@ -7,7 +7,7 @@ import time
 import unicodedata
 
 from column_comments import POST_ID, SHA, load, now, save
-from column_relation_model import KINDS, extract_profiles, verify_pairs
+from column_relation_model import KINDS, extract_profiles, reading_insight, verify_pairs
 
 
 DEFAULT_ARCHIVE = Path(__file__).resolve().parents[2] / "TradingAgents-research-data/mer-blog/archive"
@@ -108,10 +108,13 @@ def checked_review(answer, pair):
     valid_choice = type(choice) is int and 0 <= choice < len(questions)
     accepted = bool(answer.get("accepted") is True and kind in KINDS and reason and
                     re.search(r"[가-힣]{2}", reason) and source_quote and target_quote and valid_choice)
-    return {"accepted": accepted, "question": questions[choice] if accepted else questions[0],
+    result = {"accepted": accepted, "question": questions[choice] if accepted else questions[0],
             "kind": kind if accepted else "",
             "reason": reason if accepted else "", "source_evidence": source_quote if accepted else "",
             "target_evidence": target_quote if accepted else ""}
+    if accepted and (insight := reading_insight(answer.get("insight"), reason, evidence=(source_quote, target_quote))):
+        result["insight"] = insight
+    return result
 
 
 def by_identity(items, fields, expected):

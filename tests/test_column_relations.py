@@ -16,6 +16,7 @@ def engine(monkeypatch):
 SOURCE = "일본은행의 국채 매입 축소에 따른 금리 상승이 엔화 가치에 영향을 미친다."
 PAST = "이 시기에는 임금 상승이 미약해 일본은행이 국채 매입을 유지했다."
 QUESTION = "임금 상승이 미약했던 과거 일본은행의 국채 매입은 어땠나?"
+INSIGHT = "국채 매입 축소를 가늠하려면 당시 임금이 얼마나 올랐는지 함께 봐야 한다."
 
 
 def store_archive(archive, entries):
@@ -90,6 +91,7 @@ def test_real_pair_provenance_and_rejection_resume(engine, tmp_path):
     def verify(pairs):
         calls["verify"] += 1
         return [{"source_id": p["source_id"], "target_id": p["target_id"], "kind": "조건 비교", "accepted": True,
+                 "insight": INSIGHT,
                  "reason": "이전에는 임금 상승이 미약해서 국채 매입을 유지했다는 조건을 비교할 수 있다.",
                  "source_evidence": SOURCE, "target_evidence": PAST if p["target_id"] == "102" else "근거가 문서에 없는 주장이다."}
                 for p in pairs]
@@ -99,6 +101,7 @@ def test_real_pair_provenance_and_rejection_resume(engine, tmp_path):
     version = rows[0]["content_sha256"]
     assert [t["key"] for t in store.profiles["101", version]["tags"]] == ["일본은행"]
     assert {key[2]: value["accepted"] for key, value in store.decisions.items()} == {"102": True, "103": False}
+    assert [decision.get("insight") for decision in store.decisions.values()] == [INSIGHT, None]
     engine.sync_relations(tmp_path, store, **args)
     assert calls == {"extract": 1, "verify": 1}
     store_archive(tmp_path, [("101", "2026-01-03", SOURCE), ("102", "2026-01-02", PAST + " 원문 정정."),
@@ -127,8 +130,20 @@ def test_candidate_can_answer_a_different_question_from_the_one_that_retrieved_i
     answer = {"accepted": True, "kind": "조건 비교", "question_index": 1, "source_evidence": SOURCE,
               "target_evidence": PAST, "reason": "과거 임금 상승이 미약할 때 국채 매입을 유지한 조건을 설명한다."}
     assert engine.checked_review(answer, pair)["question"] == QUESTION
+    assert "insight" not in engine.checked_review(answer, pair)
     assert not engine.checked_review(dict(answer, question_index=2), pair)["accepted"]
     assert engine.tag_key("일본은행(BOJ)") == engine.tag_key("BOJ")
+
+
+@pytest.mark.parametrize("lead", [None, "짧다", "가" * 121, QUESTION, "결론은 지표마다 달라진다. https://example.org",
+                                  "강조된 **조건**부터 확인해야 한다.", "과거에는 임금 반등이 늦어졌다."])
+def test_malformed_or_duplicate_lead_preserves_the_verified_analysis(engine, lead):
+    pair = {"source_passage": SOURCE, "target_passage": PAST, "questions": [QUESTION]}
+    reason = "과거에는 임금 반등이 늦어졌다. 일본은행은 국채 매입을 유지했다."
+    decision = engine.checked_review({"accepted": True, "kind": "조건 비교", "reason": reason,
+                                      "insight": lead, "source_evidence": SOURCE, "target_evidence": PAST}, pair)
+    assert decision["accepted"] and decision["reason"] == reason
+    assert "insight" not in decision
 
 
 def test_partial_source_and_tags_do_not_establish_a_pair(engine, tmp_path):
@@ -142,6 +157,18 @@ def test_partial_source_and_tags_do_not_establish_a_pair(engine, tmp_path):
     engine.sync_relations(tmp_path, store, extract=lambda _: pytest.fail("Title only"),
                           verify=lambda _: pytest.fail("No question"), retriever_factory=Index)
     assert not store.decisions and not list(store.profiles.values())[0]["tags"]
+
+
+def test_example_numbers_must_match_the_units_in_the_two_verified_passages(engine):
+    reasons = "과거 사례에서 대주주별로 제한이 풀리는 시점이 달랐다."
+    evidence = ("대주주에게는 366일 제한이 적용된다.", "해제 예정 물량은 1,000만 주였다.")
+    for lead in ["대주주의 366일 매도 제한은 해제 대상자를 가르는 조건이다.",
+                 "1000만 주의 해제 예고는 실제 매도 시점을 확정하지 않는다."]:
+        assert engine.reading_insight(lead, reasons, evidence=evidence) == lead
+    for lead in ["대주주의 366개월 매도 제한은 해제 대상자를 가르는 조건이다.",
+                 "2026년부터 대주주의 매도 기회가 사라진다.",
+                 "1000만 원의 해제 예고는 실제 매도 시점을 확정하지 않는다."]:
+        assert not engine.reading_insight(lead, reasons, evidence=evidence)
 
 
 def test_collector_attempts_both_enrichments_if_one_fails(engine, tmp_path):

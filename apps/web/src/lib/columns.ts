@@ -24,7 +24,7 @@ export type ColumnList = { total: number; posts: ColumnRow[]; offset: number; li
 export type DailyColumns = { total: number; posts: DailyRow[]; day: string };
 type RelatedColumn = {
   post_id: string; title: string; published_at: string; reason: string; kind: string;
-  verification?: { question: string; reason: string; kind: string; direction: "outgoing" | "incoming" };
+  verification?: { question: string; reason: string; insight?: string; kind: string; direction: "outgoing" | "incoming" };
 };
 export type ColumnDetail = ColumnRow & {
   author: string;

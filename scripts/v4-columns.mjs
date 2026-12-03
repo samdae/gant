@@ -158,6 +158,14 @@ function editorialText(value, max) {
   return nonempty(value) && value.length <= max && !explicitProcedure.test(value);
 }
 
+function readingInsight(value, reason) {
+  if (!editorialText(value, 120)) return;
+  const text = value.trim();
+  if (text.length < 12 || !/[가-힣]/u.test(text) || /[\r\n<>`{}]|https?:\/\/|\*\*|\]\(|[?？]$/iu.test(text)
+      || reason.includes(text)) return;
+  return text;
+}
+
 async function addPublishedRelations(file, byId, graph) {
   const tags = new Map(), topics = new Map();
   let snapshot;
@@ -190,12 +198,13 @@ async function addPublishedRelations(file, byId, graph) {
     if (!source || !target || Date.parse(source.published_at) <= Date.parse(target.published_at) ||
         source.content_sha256 !== edge.source_version || target.content_sha256 !== edge.target_version ||
         !verifiedKinds.has(edge.kind) || !editorialText(edge.question, 600) || !editorialText(edge.reason, 1000)) continue;
+    const insight = readingInsight(edge.insight, edge.reason);
     for (const [from, to, direction] of [
       [source.post_id, target.post_id, "outgoing"], [target.post_id, source.post_id, "incoming"],
     ]) {
       addEdge(graph, from, to, edge.reason, "질문 검증");
       const saved = graph.get(from).get(to);
-      saved.verification ??= { direction, kind: edge.kind, question: edge.question, reason: edge.reason };
+      saved.verification ??= { direction, kind: edge.kind, question: edge.question, reason: edge.reason, ...(insight && { insight }) };
     }
   }
   return { tags, topics };

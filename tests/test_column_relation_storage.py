@@ -70,24 +70,28 @@ def test_postgres_decisions_survive_restart_and_export_omits_quotes_and_stale_pa
     dsn = os.environ["GANT_COLUMN_TEST_DSN"]
     schema = "test_column_relations_" + uuid4().hex
     p = {"tags": [{"key": "margin", "label": "원가", "evidence": "PRIVATE"}]}
-    versions = {"1": "a" * 64, "2": "b" * 64, "3": "c" * 64}
+    versions = {"1": "a" * 64, "2": "b" * 64, "3": "c" * 64, "4": "d" * 64}
+    insight = "계약 시점이 다르면 같은 원가 상승도 마진에 다르게 반영된다."
     try:
         with open_store(dsn, schema=schema) as writer, open_store(dsn, schema=schema) as contender:
             with writer.lock():
                 with pytest.raises(StoreBusy), contender.lock():
                     pass
                 writer.save_profile("1", versions["1"], p)
-                for pid, accepted in [("2", True), ("3", False)]:
+                for pid, accepted in [("2", True), ("3", False), ("4", True)]:
                     review = dict(accepted=accepted, reason="조건이 다름", kind="조건 비교", question="조건은?",
                                   target_evidence="PRIVATE")
+                    if pid != "4":
+                        review["insight"] = insight
                     writer.save_decision("1", versions["1"], pid, versions[pid], review)
-                writer.mark_complete("1", versions["1"], {pid: versions[pid] for pid in ["2", "3"]})
+                writer.mark_complete("1", versions["1"], {pid: versions[pid] for pid in ["2", "3", "4"]})
         with open_store(dsn, schema=schema) as reopened:
             assert reopened.get_decision("1", versions["1"], "3", versions["3"])["accepted"] is False
             assert reopened.get_profile("1", versions["1"])["policy_version"]
             assert reopened.completed_versions(versions) == {"1"}
             public = reopened.publish(tmp_path, versions)
-            assert [r["target_id"] for r in public["edges"]] == ["2"]
+            assert [(r["target_id"], r.get("insight")) for r in public["edges"]] == [("2", insight), ("4", None)]
+            assert "insight" not in public["edges"][1]
             assert "PRIVATE" not in (tmp_path / "relations-public.json").read_text(encoding="utf8")
             with open_store(dsn, schema=schema, review_policy="new-comparison-policy") as upgraded:
                 assert upgraded.get_profile("1", versions["1"]) == reopened.get_profile("1", versions["1"])
@@ -111,10 +115,10 @@ def test_postgres_decisions_survive_restart_and_export_omits_quotes_and_stale_pa
                 assert fresh["profile_policy"] == "different-questions"
             prior = reopened.publish(tmp_path, versions)
             assert prior["articles"]["1"]["tags"] == [{"key": "margin", "label": "원가"}]
-            assert [r["target_id"] for r in prior["edges"]] == ["2"]
+            assert [r["target_id"] for r in prior["edges"]] == ["2", "4"]
             versions["2"] = "f" * 64
             assert reopened.completed_versions(versions) == set()
-            assert not reopened.publish(tmp_path, versions)["edges"]
+            assert [r["target_id"] for r in reopened.publish(tmp_path, versions)["edges"]] == ["4"]
             reopened.mark_complete("1", versions["1"], {})
             assert reopened.completed_versions(versions) == {"1"}
     finally:

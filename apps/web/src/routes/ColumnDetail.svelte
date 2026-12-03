@@ -95,14 +95,23 @@
             <section class="relation-group"><h2>{group.title}</h2>
             <ul class="relations">
               {#each group.posts as other (other.post_id)}
-                <li><a href={columnHref(view,other.post_id)}>
-                  <span class="column-meta"><time datetime={other.published_at}>{columnDate(other.published_at)}</time> · {other.verification?.kind ?? other.kind}{#if other.verification && other.kind !== "질문 검증"} · {other.kind}{/if}</span>
-                  <strong>{other.title} <WorkspaceIcon name="chevron" size={15} /></strong>
+                <li>
                   {#if other.verification}
-                    <span class="question">{other.verification.direction === "outgoing" ? "이 글의 질문" : "후속 글의 질문"} · {other.verification.question}</span>
-                    <span>{other.verification.reason}</span>
-                  {:else}<span>{other.reason}</span>{/if}
-                </a></li>
+                    <div class="column-meta">GANT 분석 · {other.verification.kind}{#if other.kind !== "질문 검증"} · {other.kind}{/if}</div>
+                    {#if other.verification.insight}<p class="relation-insight"><strong>{other.verification.insight}</strong></p>{/if}
+                    <p class="relation-analysis">{other.verification.reason}</p>
+                  {:else}
+                    <div class="column-meta">{other.kind}</div>
+                  {/if}
+                  <a class="relation-source" href={columnHref(view,other.post_id)}><span>{other.title}</span><WorkspaceIcon name="chevron" size={15} /></a>
+                  <time class="column-meta" datetime={other.published_at}>{columnDate(other.published_at)} 발행</time>
+                  {#if other.verification}
+                    <details class="relation-question">
+                      <summary>{other.verification.direction === "outgoing" ? "이 글에서 출발한 질문" : "후속 글에서 출발한 질문"}</summary>
+                      <p>{other.verification.question}</p>
+                    </details>
+                  {:else if other.kind === "근거 비교"}<p class="relation-analysis">{other.reason}</p>{/if}
+                </li>
               {/each}
             </ul></section>
           {:else}<h2>함께 읽을 컬럼</h2><p class="column-state">이 글과 연결된 컬럼이 없습니다.</p>{/each}
@@ -165,11 +174,18 @@
   dd a { color:var(--fl-accent); text-underline-offset:3px; }
   .relations { list-style:none; margin:0; padding:0; }
   .relation-group + .relation-group { margin-top:26px; }
+  .relations li { padding:16px 0; }
   .relations li+li { border-top:1px solid var(--fl-line); }
-  .relations a { display:grid; gap:4px; padding:13px 0; text-decoration:none; color:var(--fl-ink); }
-  .relations strong { font-size:1.03rem; line-height:1.5; word-break:keep-all; overflow-wrap:anywhere; }
-  .relations a span { font-size:.9rem; line-height:1.6; color:var(--fl-muted); }
-  .relations .question { color:var(--fl-ink); margin-top:5px; }
-  .relations a:hover strong,.back:hover { color:var(--fl-accent-hover); text-decoration:underline; text-underline-offset:4px; }
+  .relations li:last-child { padding-bottom:0; }
+  .relations .column-meta { display:block; }
+  .relations .relation-insight { margin:.45rem 0; color:var(--fl-ink); font-size:1.1rem; line-height:1.5; }
+  .relations .relation-analysis { color:var(--fl-ink); margin:.35rem 0; line-height:1.7; }
+  .relation-source { display:inline-flex; align-items:center; gap:.35rem; max-width:100%; min-height:44px; text-decoration:none;
+    color:var(--fl-accent); font-size:.94rem; font-weight:650; line-height:1.5; word-break:keep-all; overflow-wrap:anywhere; }
+  .relation-source :global(svg) { flex:none; }
+  .relation-question { margin-top:4px; }
+  .relation-question summary { width:fit-content; max-width:100%; color:var(--fl-muted); font-size:.86rem; }
+  .relation-question p { margin:0; color:var(--fl-muted); font-size:.92rem; line-height:1.65; }
+  .relation-source:hover,.relation-source:focus-visible,.back:hover { color:var(--fl-accent-hover); text-decoration:underline; text-underline-offset:4px; }
   @media(max-width:780px){.reader-layout { grid-template-columns:1fr; } aside { border-top:1px solid var(--fl-line); } }
 </style>

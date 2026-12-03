@@ -182,6 +182,15 @@ Get-Content "$env:USERPROFILE\dev\TradingAgents-research-data\mer-blog\archive\s
 
 ### 핵심 태그와 질문을 통한 함께 읽기
 
+승인된 글 쌍에는 양쪽 글의 버전과 근거, 검증 질문, 독자가 바로 읽을 수 있는 분석(`reason`)을 저장한다. 새 검증에서는 같은 에이전트 호출로 결론 한 문장(`insight`)도 작성한다. 조건과 관측 결과를 구별하고, 근거 안에서 확인할 수 있는 수치·단위만 쓴다. 두 방향의 카드에서 같은 결론과 분석을 표시한다. 한 줄 결론이 없으면 검증한 설명을 제공한다.
+
+기존 승인 쌍도 일일 수집의 관계 게시가 끝난 뒤 한국시간 하루 최대 24쌍씩 최근 글부터 보강한다. 에이전트는 저장된 질문·이유와 양쪽 원문의 해당 대목만 읽는다. 진행 상황은 `archive/relation-insights-status.json`에서 확인한다. `examined`는 살펴본 쌍, `written`은 새 결론을 저장한 쌍, `insufficient`는 근거가 부족해 기존 설명을 유지한 쌍이다. `phase=failed`이면 다음 날짜의 실행에서 저장되지 않은 건을 이어서 처리한다. 원하는 글의 양방향 관계만 먼저 보강할 때는 같은 Windows Python으로 다음 명령을 실행한다.
+
+```powershell
+$py = (Resolve-Path ..\TradingAgents-ForecastLab\.venv\Scripts\python.exe).Path
+& $py .\scripts\column_relation_insights.py --post-id 224500694625 --limit 8
+```
+
 일일 수집기가 완성 목록을 게시하면 코멘트와 관계 분석을 각각 실행한다. 관계 분석은 변경된 글을 우선 처리한다. 글마다 핵심 태그를 최대 3개, 근거를 더 찾아볼 질문을 최대 2개 추출한다. 글 내용이 충분하지 않으면 태그나 질문이 없을 수 있다. 질문마다 BM25와 다국어 E5에서 당시 이미 발행된 글을 찾고, 전체 후보를 최대 5편으로 제한한다. 별도 Codex 호출이 질문에 답하는 구체적인 근거를 심사한다. 양쪽 인용이 실제 제공 문단에서 확인되어야 승인할 수 있다.
 
 기존 v3 연구 PostgreSQL의 `gant_column` 스키마에 글 버전별 추출 결과, 핵심 태그, 글 쌍별 승인·거절을 보관한다. 연결에는 Windows 사용자 설정 `%LOCALAPPDATA%\TradingAgentsV3\lab.env`의 `FORECAST_LAB_DSN`을 사용한다. 별도 환경에서는 `GANT_COLUMN_RELATIONS_DSN`으로 대상 연구 DB를 지정할 수 있다. 공개 뷰어는 작성자가 원자적으로 게시한 `archive\relations-public.json`을 읽는다. 이 파일에는 추출·판정 기준의 버전, 글 ID·버전, 태그, 승인한 질문·유형·연결 이유가 들어간다. 보관함의 `?tag=<key>`는 같은 태그의 글을 조회한다. 태그 공유만으로 검색 그래프에 간선을 만들지 않는다.

@@ -10,6 +10,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from column_comments import save
+from column_relation_model import reading_insight
 
 
 PROFILE_POLICY = "single-historical-gap-v2"
@@ -139,7 +140,8 @@ class Store:
                                      "ORDER BY post_id,key", (self.profile_policy,)).fetchall()
             decisions = self.conn.execute("""
                 SELECT r.source_id,r.source_version,r.target_id,r.target_version,
-                       r.decision->>'question', r.decision->>'reason', r.decision->>'kind'
+                       r.decision->>'question', r.decision->>'reason', r.decision->>'kind', r.decision->'insight',
+                       r.decision->>'source_evidence', r.decision->>'target_evidence'
                 FROM review_result r JOIN review_progress c
                 ON c.post_id=r.source_id AND c.version=r.source_version
                 AND c.profile_policy=r.profile_policy AND c.review_policy=r.review_policy
@@ -150,10 +152,15 @@ class Store:
         for pid, version, key, label in tags:
             if versions.get(pid) == version:
                 articles[pid]["tags"].append({"key": key, "label": label})
-        edges = [dict(source_id=src, source_version=sv, target_id=dst, target_version=dv,
-                      question=q, reason=reason, kind=kind)
-                 for src, sv, dst, dv, q, reason, kind in decisions
-                 if versions.get(src) == sv and versions.get(dst) == dv]
+        edges = []
+        for src, sv, dst, dv, q, reason, kind, insight, source_evidence, target_evidence in decisions:
+            if versions.get(src) != sv or versions.get(dst) != dv:
+                continue
+            edge = dict(source_id=src, source_version=sv, target_id=dst, target_version=dv,
+                        question=q, reason=reason, kind=kind)
+            if lead := reading_insight(insight, reason, evidence=(source_evidence, target_evidence)):
+                edge["insight"] = lead
+            edges.append(edge)
         snapshot = {"profile_policy": self.profile_policy, "review_policy": self.review_policy,
                     "articles": articles, "edges": edges}
         save(Path(archive) / "relations-public.json", snapshot)
