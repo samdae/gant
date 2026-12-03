@@ -5,6 +5,7 @@ import { basename, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pulsePath, pulseMiddleware } from "./v4-report-pulse.mjs";
 import { columnsPath, columnsMiddleware } from "./v4-columns.mjs";
+import { researchPickPath, researchPickMiddleware } from "./v4-research-pick.mjs";
 
 const prefix = "/v4/";
 const bookmarkRoot = new URL("../packages/tradingagents/forecast_lab/web/", import.meta.url);
@@ -94,9 +95,10 @@ export async function publish(runtime, dist) {
   return revision;
 }
 
-export function previewServer(runtime, readPulse, columnOptions) {
+export function previewServer(runtime, readPulse, columnOptions, readResearchPick) {
   const servePulse = pulseMiddleware(readPulse);
   const serveColumns = columnsMiddleware(columnOptions);
+  const serveResearchPick = researchPickMiddleware(readResearchPick);
   const server = createServer(async (req, res) => {
     res.setHeaders(new Headers(securityHeaders));
     res.setHeader("Cache-Control", "no-store");
@@ -113,6 +115,7 @@ export function previewServer(runtime, readPulse, columnOptions) {
       return stop(307);
     }
     if (path === pulsePath) return servePulse(req, res);
+    if (path === researchPickPath) return serveResearchPick(req, res);
     if (path === columnsPath || path.startsWith(columnsPath + "/")) return serveColumns(req, res);
     if (path === "/v4") { res.setHeader("Location", prefix + search); return stop(308); }
     const bookmark = researchBookmarks.get(path);

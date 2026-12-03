@@ -57,6 +57,19 @@ export type CaseRow = {
   entry_open_at?: string;
   exit_close_at?: string;
 };
+export type ResearchPick = {
+  case_id: number | null;
+  reason: "verified" | "latest" | "empty";
+  verified_at: string | null;
+  comparison: {
+    from_method: string;
+    to_method: string;
+    from_probability: number;
+    to_probability: number;
+    actual: 0 | 1;
+    price_direction: "up" | "down" | "flat" | null;
+  } | null;
+};
 export type Condition = {
   id: string;
   metric: string;

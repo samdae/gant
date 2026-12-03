@@ -1,6 +1,6 @@
 // The archive returns report prose, already filtered for public access. Only the
 // submitted decision and a short extract of the final judgement reach the board.
-const publicOrigin = "http://127.0.0.1:8025";
+import { readPublic } from "./v4-public-read.mjs";
 export const pulsePath = "/v4/data/report-pulse";
 const minute = 60_000;
 const tickerPattern = /^[A-Z0-9][A-Z0-9.-]{0,15}$/;
@@ -74,25 +74,6 @@ function projectPair(summary, reports) {
   else if (previous) status = previous.decision === current.decision ? "unchanged" : "changed";
   return { ticker, report_count: summary.report_count, latest_at: summary.latest_at, status,
     current, previous, reason: reasonExcerpt(reports[0].final_trade_decision) };
-}
-
-async function readPublic(path, signal) {
-  const response = await fetch(publicOrigin + path, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),
-    redirect: "error", headers: { Accept: "application/json" },
-  });
-  if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) {
-    await response.body?.cancel();
-    throw Error("Public report reader is unavailable");
-  }
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of response.body) {
-    size += chunk.length;
-    if (size > 8 * 1024 * 1024) throw Error("Oversized public read");
-    chunks.push(chunk);
-  }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 
 export function createPulseReader({ read = readPublic, now = Date.now } = {}) {

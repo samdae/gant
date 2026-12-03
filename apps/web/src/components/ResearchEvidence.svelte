@@ -132,6 +132,7 @@
         </div>
         <div class="pick-tools"><slot /><slot name="rounds" /></div>
       </div>
+      <slot name="pickReason" />
       <div class="issue-line">
         <p>관측 기준일 <time>{data.data_session}</time></p>
       {#if data.last30days || news}

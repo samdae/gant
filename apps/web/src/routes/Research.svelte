@@ -15,11 +15,15 @@
     caseListStatus,
     type CaseRow,
     type ResearchCase,
+    type ResearchPick,
   } from "../lib/researchEvidence";
+  import { publicJson } from "../lib/api/publicReads";
+  import { isV4Viewer } from "../lib/workspace";
   import InstrumentLabel from "../components/InstrumentLabel.svelte";
   import ResearchFilters from "../components/ResearchFilters.svelte";
   import ResearchReview from "../components/ResearchReview.svelte";
   import ResearchEvidence from "../components/ResearchEvidence.svelte";
+  import ResearchPickReason from "../components/ResearchPickReason.svelte";
   import ForecastRoundSelect from "../components/ForecastRoundSelect.svelte";
 
   import { readResearchFilters } from "../lib/researchDates";
@@ -50,17 +54,38 @@
     detailError = "",
     mounted = false;
   let listRequest: AbortController, detailRequest: AbortController;
+  let pickRequest: AbortController;
+  let pick: ResearchPick | null = null;
+  let pickError = "";
   let picker: HTMLDialogElement;
   let leavingDetail = false;
   let roundTarget: number | undefined;
   const size = 8;
   $: archive = ["/results", "/performance", "/observe"].includes($location);
   $: explicit = $location.match(/^\/research\/([1-9]\d*)$/)?.[1];
-  $: selectedId = explicit ? Number(explicit) : rows[0]?.id;
+  $: usePick = isV4Viewer && !archive && !explicit;
+  $: if (mounted) loadPick(usePick ? suffix : null);
+  $: selectedId = explicit ? Number(explicit) : usePick ? pick?.case_id ?? undefined : rows[0]?.id;
   $: if (mounted && !archive && !leavingDetail)
     loadList(market, from, to, cursors[cursors.length - 1]);
   $: if (mounted && !archive) loadCase(selectedId);
 
+  async function loadPick(query: string | null) {
+    pickRequest?.abort();
+    pick = null;
+    pickError = "";
+    if (query === null) return;
+    const req = new AbortController();
+    pickRequest = req;
+    try {
+      const result = await publicJson<ResearchPick>("/v4/data/research-pick" + query, {
+        signal: req.signal, errorMessage: "최근 검증 사례를 불러오지 못했습니다.",
+      });
+      if (!req.signal.aborted) pick = result;
+    } catch {
+      if (!req.signal.aborted) pickError = "최근 검증 사례를 불러오지 못했습니다.";
+    }
+  }
   async function loadList(
     region: string,
     start: string,
@@ -152,6 +177,7 @@
   onDestroy(() => {
     listRequest?.abort();
     detailRequest?.abort();
+    pickRequest?.abort();
   });
 </script>
 
@@ -241,7 +267,7 @@
                   query: filterQuery,
                   cursors: cursors.slice(0, -1),
                 };
-                window.location.hash = "#/research" + suffix;
+                if (!isV4Viewer) window.location.hash = "#/research" + suffix;
               }}>이전 페이지</button
             >{/if}
           {#if more}<button
@@ -252,14 +278,18 @@
                   query: filterQuery,
                   cursors: [...cursors, rows[rows.length - 1].id],
                 };
-                window.location.hash = "#/research" + suffix;
+                if (!isV4Viewer) window.location.hash = "#/research" + suffix;
               }}>{#if busy}<PendingState label="조회 중"/>{:else}다음 페이지{/if}</button
             >{/if}
         {/if}
       </dialog>
       <div class="detail-pane">
-        {#if detailBusy}<p><PendingState label="사례 근거를 불러오는 중입니다."/></p>{/if}
-        {#if detailError}<p role="alert">
+        {#if detailBusy || (usePick && !pick && !pickError)}<p><PendingState label="사례 근거를 불러오는 중입니다."/></p>{/if}
+        {#if usePick && pickError}<p role="alert">
+            {pickError}
+            <button on:click={() => loadPick(suffix)}>다시 조회</button>
+          </p>
+        {:else if detailError}<p role="alert">
             {detailError}
             <button on:click={() => loadCase(selectedId, true)}>다시 조회</button>
           </p>
@@ -280,6 +310,9 @@
                   stroke-width="1.7"
                 /></svg
               ></button>
+            <svelte:fragment slot="pickReason">
+              {#if usePick && pick?.case_id === selected.id}<ResearchPickReason {pick} />{/if}
+            </svelte:fragment>
             <ForecastRoundSelect slot="rounds" ticker={selected.ticker} caseId={selected.id}
               session={selected.data_session} published={selected.arms?.some(arm => arm.status === "published") ?? false}
               on:change={e => {
@@ -289,7 +322,7 @@
                 }
               }} />
           </ResearchEvidence>
-        {:else if !detailBusy && !busy && !listError}<section class="blank">
+        {:else if !detailBusy && (usePick ? pick?.reason === "empty" : !busy && !listError)}<section class="blank">
             <h2>아직 관측 사례가 없습니다</h2>
             <p>
               사례가 동결되면 당시 가격과 발행 확률을 여기서 확인할 수 있습니다.

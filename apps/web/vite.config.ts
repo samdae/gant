@@ -3,6 +3,7 @@ import { defineConfig, loadEnv } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { VitePWA } from "vite-plugin-pwa";
 import { pulseMiddleware } from "../../scripts/v4-report-pulse.mjs";
+import { researchPickMiddleware } from "../../scripts/v4-research-pick.mjs";
 
 export default defineConfig(({ mode }) => {
   const v4 = mode === "v4";
@@ -33,10 +34,16 @@ export default defineConfig(({ mode }) => {
     } : undefined,
     plugins: [
       {
-        name: "v4-report-pulse",
+        name: "v4-public-research",
         apply: () => v4,
-        configureServer(server) { server.middlewares.use(pulseMiddleware()); },
-        configurePreviewServer(server) { server.middlewares.use(pulseMiddleware()); },
+        configureServer(server) {
+          server.middlewares.use(pulseMiddleware());
+          server.middlewares.use(researchPickMiddleware());
+        },
+        configurePreviewServer(server) {
+          server.middlewares.use(pulseMiddleware());
+          server.middlewares.use(researchPickMiddleware());
+        },
       },
       {
         name: "forecast-lab-document",
