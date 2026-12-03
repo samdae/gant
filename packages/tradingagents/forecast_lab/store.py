@@ -41,6 +41,18 @@ CREATE TABLE IF NOT EXISTS lab_outcomes(
  case_id bigint PRIMARY KEY REFERENCES lab_cases, status text NOT NULL CHECK(status IN ('scored','excluded')),
  entry_open double precision, exit_close double precision, actual integer CHECK(actual IN (0,1)),
  evidence jsonb NOT NULL, reason text, observed_at timestamptz NOT NULL DEFAULT clock_timestamp());
+CREATE TABLE IF NOT EXISTS lab_commentary_batches(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ attempts integer NOT NULL DEFAULT 0, next_try_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS lab_commentary_inputs(
+ case_id bigint PRIMARY KEY REFERENCES lab_outcomes(case_id),
+ batch_id bigint NOT NULL REFERENCES lab_commentary_batches(id));
+CREATE INDEX IF NOT EXISTS lab_commentary_inputs_batch ON lab_commentary_inputs(batch_id);
+CREATE TABLE IF NOT EXISTS lab_performance_commentary(
+ market text NOT NULL CHECK(market IN ('all','kr','us')), batch_id bigint NOT NULL REFERENCES lab_commentary_batches(id),
+ scored_count bigint NOT NULL, as_of timestamptz NOT NULL, generated_at timestamptz NOT NULL,
+ headline text NOT NULL, calibration text NOT NULL, methods text NOT NULL, memory text NOT NULL, metrics jsonb NOT NULL,
+ PRIMARY KEY(market,batch_id));
 CREATE TABLE IF NOT EXISTS lab_memories(
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, case_id bigint UNIQUE NOT NULL REFERENCES lab_outcomes,
  created_at timestamptz NOT NULL DEFAULT clock_timestamp());
@@ -845,8 +857,34 @@ class Store:
                  AND a.status='published'))) ORDER BY c.entry_at""").fetchall()
         return [self.detail(r["id"]) for r in rows]
 
-    def stats(self, market=None, from_date=None, to_date=None):
+    def queue_scored_commentary(self):
+        """Seal every previously unqueued score after a maturity pass, including crash recovery."""
+        with self._connect() as conn:
+            conn.execute("SELECT pg_advisory_xact_lock(892417603)")
+            return conn.execute("""
+                WITH fresh AS (
+                    SELECT o.case_id FROM lab_outcomes o WHERE o.status='scored'
+                    AND NOT EXISTS (SELECT FROM lab_commentary_inputs i WHERE i.case_id=o.case_id)
+                ), batch AS (
+                    INSERT INTO lab_commentary_batches(attempts)
+                    SELECT 0 WHERE EXISTS(SELECT FROM fresh) RETURNING id
+                )
+                INSERT INTO lab_commentary_inputs(case_id,batch_id)
+                SELECT fresh.case_id,batch.id FROM fresh CROSS JOIN batch
+            """).rowcount
+
+    def performance_commentary(self, market):
+        with self._connect() as conn:
+            return conn.execute("""
+                SELECT market,scored_count,as_of,generated_at,headline,calibration,methods,memory,metrics
+                FROM lab_performance_commentary WHERE market=%s ORDER BY batch_id DESC LIMIT 1
+            """, (market,)).fetchone()
+
+    def stats(self, market=None, from_date=None, to_date=None, *, through_batch=None):
         conditions, params = cohort_filters(market, from_date, to_date)
+        if through_batch is not None:
+            conditions.append("EXISTS (SELECT FROM lab_commentary_inputs i WHERE i.case_id=c.id AND i.batch_id<=%s)")
+            params.append(through_batch)
         where = " WHERE " + " AND ".join(conditions) if conditions else ""
         cohort = "WITH target_cases AS (SELECT c.* FROM lab_cases c" + where + ") "
 

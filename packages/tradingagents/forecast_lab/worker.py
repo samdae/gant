@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import tempfile
+import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -82,6 +83,7 @@ class Worker:
         self.engine = engine
         self.progress = progress
         self.clock = clock or (lambda: datetime.now(UTC))
+        self.commentary_ready = threading.Event()
 
     def current_version(self, case):
         return (
@@ -110,7 +112,16 @@ class Worker:
                 count += int(bool(saved))
             except Exception:
                 logger.exception("Outcome deferred for case %s", case["id"])
+        self.queue_commentary()
         return count
+
+    def queue_commentary(self):
+        try:
+            if self.store.queue_scored_commentary():
+                self.commentary_ready.set()
+        except Exception as exc:
+            # Outcomes are already durable. A later pass reconciles missing inputs.
+            logger.warning("Performance commentary queue deferred (%s)", type(exc).__name__)
 
     def capture(self, cases=None):
         if not self.reference:

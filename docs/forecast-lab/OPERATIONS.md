@@ -87,6 +87,14 @@ Invoke-RestMethod http://127.0.0.1:8014/workspace-api/health
 
 대시보드의 사례 수는 입력을 동결해 DB에 기록한 사례 수다. 사전 입력 검증에서 탈락한 티커나 이미 개장한 시장은 현재 스캔의 보류 사유에서 확인한다. 백테스트로 빈 날짜를 채우지 않는다. 날짜 필터는 시장 현지의 데이터 기준일을 사용하고, 화면의 발행·개장·만기 시각은 한국시간(KST)으로 표시한다.
 
+## 예측 성과 해설
+
+연구 서버가 기존 Codex 로그인과 연구 모델을 사용해 새로 채점된 시장과 전체의 누적 해설을 작성한다. 8014에서 `GET /api/performance-commentary?market=all`을 호출해 첫 발행을 확인한다. `kr`, `us`도 각각 확인한다. `scored_count`는 반영한 사례 수, `as_of`는 반영한 채점의 기준 시각, `generated_at`은 해설 작성 시각이다. 현재 통계는 `/api/stats`에서 별도로 읽을 수 있다. 임의 날짜 필터는 화면의 상세 통계에 적용된다.
+
+첫 기동 시 기존 채점 기록을 한 묶음으로 등록한다. 이후에는 새 채점이 끝난 시장과 전체에 한 번의 모델 호출로 해설을 작성한다. 페이지를 다시 열면 저장된 해설을 읽는다.
+
+해설이 늦어지면 `lab_commentary_batches`에서 최근 묶음의 `attempts`와 `next_try_at`, `lab_commentary_inputs`에서 해당 `batch_id`의 사례 수를 조회한다. 로그의 `Performance commentary deferred`와 서비스 계정의 Codex 로그인 상태도 확인한다. 한 묶음은 최초 시도 후 5분, 두 번째 시도 후 10분이 지나면 다시 시도한다. 세 번 모두 실패하면 마지막 발행본을 계속 제공한다. 다음 채점 묶음이 들어오면 미발행 결과까지 함께 반영한다. `lab_performance_commentary`에서 시장별 `batch_id`, `scored_count`, `generated_at`으로 발행 이력을 확인할 수 있다.
+
 ## 콘솔의 데이터와 권한
 
 브라우저에서 `/#/research`는 연구, `/#/`는 대시보드, `/#/portfolio`는 포트폴리오, `/#/schedules`는 가상매매 분석 예약이다. `/research/`는 연구 단독 보기다. `/api/`는 전향 연구, `/workspace-api/`는 이 앱의 가상매매 REST·WebSocket 경로다. 연구의 관찰 티커와 콘솔의 분석 예약은 주기와 용도가 다르다. 8014 콘솔의 변경은 별도 DB에 저장한다.

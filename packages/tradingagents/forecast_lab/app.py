@@ -18,6 +18,7 @@ from psycopg import Error as DatabaseError
 from psycopg.conninfo import conninfo_to_dict
 
 from .classification import catalog_classification
+from .performance_commentary import publish_loop
 from .worker import Progress, Worker
 
 LOG = logging.getLogger(__name__)
@@ -82,10 +83,19 @@ def application(
                 )
             threads = []
             if enabled:
+                # Bootstrap historical scores between scans, never seal a partial
+                # maturity batch that another worker is still writing.
+                with store.worker_lock() as acquired:
+                    if acquired:
+                        worker.queue_commentary()
                 thread = threading.Thread(
                     target=scheduled, name="forecast-lab", daemon=True
                 )
                 threads.append(thread)
+                threads.append(threading.Thread(
+                    target=publish_loop, args=(store, stop, worker.commentary_ready),
+                    name="forecast-lab-commentary", daemon=True,
+                ))
                 if worker.reference:
                     threads.append(
                         threading.Thread(
@@ -100,6 +110,8 @@ def application(
                 yield
             finally:
                 stop.set()
+                if enabled:
+                    worker.commentary_ready.set()
                 for thread in threads:
                     thread.join(timeout=1)
 
@@ -146,6 +158,10 @@ def application(
     ):
         validate_range(from_date, to_date)
         return store.stats(market=market, from_date=from_date, to_date=to_date)
+
+    @app.get("/api/performance-commentary")
+    def performance_commentary(market: Literal["all", "kr", "us"] = "all"):
+        return {"commentary": store.performance_commentary(market)}
 
     @app.get("/api/cases")
     def cases(
