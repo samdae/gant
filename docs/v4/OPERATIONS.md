@@ -1,6 +1,6 @@
 # GANT v4 Windows 배포
 
-[공개 리포트](https://daehun.app/v4/#/reports)는 현재 발행된 연구와 모의매매 기록을 읽는 Liquid Glass UI다. 이 브랜치의 화면·설치·배포 방식을 바꾸면 이 문서와 [화면 설계](../../DESIGN.md)를 같은 변경에 갱신한다.
+[공개 리포트](https://lab.daehun.app/v4/#/reports)는 현재 발행된 연구와 모의매매 기록을 읽는 Liquid Glass UI다. 이 브랜치의 화면·설치·배포 방식을 바꾸면 이 문서와 [화면 설계](../../DESIGN.md)를 같은 변경에 갱신한다.
 
 | 구성 | 위치 및 책임 |
 |---|---|
@@ -8,7 +8,8 @@
 | 화면 서버 | Node.js 기본 HTTP, `127.0.0.1:8035/v4/`, 정적 화면·설치 파일 및 최근 판단 비교 조회 |
 | 게시 디렉터리 | `%LOCALAPPDATA%\TradingAgentsV4\web`, 현재 릴리스는 `current` 한 줄 |
 | 자동 기동 | Windows 작업 스케줄러의 `TradingAgents V4 Preview`, 현재 사용자 로그인 시 실행 |
-| 공개 입구 | `daehun.app`, `research.daehun.app`, `v3.daehun.app`에서 UI를 8035로 전달한다. 각 호스트의 루트에서 `/v4/`로 이동한다. |
+| 공개 입구 | `lab.daehun.app`의 루트에서 `/v4/`로 이동하며 UI를 8035에서 제공한다. |
+| 관리자 입구 | `check.daehun.app`은 Cloudflare Access 인증 후 8014로 연결된다. |
 | 연구·매매 원본 | 같은 호스트의 `/api/`, `/workspace-api/`, `/public-api/` 조회는 기존 공개 서버 8025. 내부 8024가 v2 발행 기록과 v3 출처 보관소를 조회한다. v2의 8014가 예약·가상매매를 실행한다. |
 
 ## 빌드와 게시
@@ -77,13 +78,13 @@ Windows 뷰어는 고정된 주소 `127.0.0.1:8025`의 공개 리포트 목록�
 
 ## 터널 라우팅
 
-Windows 터널 구성은 `%LOCALAPPDATA%\TradingAgentsDeploy\tunnel.yml`에 있다. 세 공개 호스트 각각에 아래 두 규칙을 같은 순서로 둔다. 관리자 호스트 `lab.daehun.app`은 기존 8014와 Cloudflare Access의 `originRequest.access` 검증을 사용한다. 마지막에는 기존 `http_status:404` 규칙을 둔다.
+Windows 터널 구성은 `%LOCALAPPDATA%\TradingAgentsDeploy\tunnel.yml`에 있다. 첫 규칙은 관리자 전용 `check.daehun.app`을 8014로 연결한다. Cloudflare Access 앱과 일치하는 팀·audience 값으로 `originRequest.access.required: true`를 적용한다. 그 뒤 공개 호스트의 두 규칙을 아래 순서로 적용하고, 마지막에 `http_status:404`를 둔다.
 
 ~~~yaml
-  - hostname: daehun.app
+  - hostname: lab.daehun.app
     path: '^/((api|public-api|workspace-api)/.*|(healthz|ready)/?)$'
     service: http://127.0.0.1:8025
-  - hostname: daehun.app
+  - hostname: lab.daehun.app
     service: http://127.0.0.1:8035
 ~~~
 
@@ -91,7 +92,7 @@ Windows 터널 구성은 `%LOCALAPPDATA%\TradingAgentsDeploy\tunnel.yml`에 있�
 
 재부팅 후 Windows 사용자 로그인으로 `TradingAgents Forecast Lab`, `TradingAgents V3 Preview`, `TradingAgents V4 Preview`, `TradingAgents Public Tunnel`이 자동 기동한다. 복구할 때는 8014와 8025의 `/ready`, 8035의 `/v4/`를 먼저 확인하고 응답이 없는 서비스의 등록 작업부터 실행한다. 외부에서는 메인 주소의 307 응답과 최종 리포트·연구 사례 상세 조회를 확인한다.
 
-터널 규칙을 바꿀 때는 같은 디렉터리에 설정 사본을 만들고 `cloudflared tunnel --config <후보파일> ingress validate`와 `ingress rule <URL>`로 공개·관리자 경로를 대조한다. 적용은 이 설정 파일로 실행 중인 커넥터만 교체하고 등록 작업 `TradingAgents Public Tunnel`을 실행한다. 2026-11-28 전환 직전 설정은 같은 디렉터리의 `tunnel-before-v4-only-20261128-234039.yml`이다. 라우팅을 복구할 때는 이 사본을 `tunnel.yml`로 복원한 뒤 같은 커넥터를 재기동한다.
+터널 규칙을 바꿀 때는 같은 디렉터리에 설정 사본을 만들고 `cloudflared tunnel --config <후보파일> ingress validate`와 `ingress rule <URL>`로 공개·관리자 경로를 대조한다. 적용은 이 설정 파일로 실행 중인 커넥터만 교체하고 등록 작업 `TradingAgents Public Tunnel`을 실행한다. 복구 시 현재 Cloudflare DNS·Access 앱 호스트·원본 audience가 설정 사본과 일치하는지 먼저 대조한다. 2026-11-28의 `tunnel-before-v4-only-20261128-234039.yml`은 도메인 개편 전의 역사적 사본이다.
 
 ## 화면과 설치 확인
 
@@ -102,7 +103,7 @@ Windows 터널 구성은 `%LOCALAPPDATA%\TradingAgentsDeploy\tunnel.yml`에 있�
 1. 로컬 정적 서버의 `/v4/`와 `/v4/gant.webmanifest`가 200인지 확인한다. 공개 주소에서는 리포트 목록과 회사별 회차·뉴스 출처를 열고, 개발자 도구에서 조회 요청이 같은 출처의 루트 API로 가는지 확인한다. 8035만 단독 열면 원본 API는 제공되지 않는다.
 2. 공개 v4의 매니페스트 `id`, `scope`는 `/v4/`, 시작 URL은 `/v4/#/dashboard`다. 기본 주소와 설치 시작 URL에서 대시보드 제목 바로 아래에 컬럼인사이트가 표시되는지 확인한다. 명시적으로 연 `#/reports`와 개별 글 링크는 각각 지정된 화면을 연다. 네 가지 일반·마스크형 아이콘과 Apple touch 아이콘을 열 수 있어야 한다. `/v4/gant-sw.js`의 `Service-Worker-Allowed`는 `/v4/`이며 루트에서 설치한 v3와 별도의 앱이다.
    HTML의 `theme-color`, 매니페스트의 `theme_color`와 `background_color`는 모두 `#000000`이다. 스크롤한 리포트에서 전체 메뉴를 열고, 연구 사례의 시장 목록과 날짜 달력도 열어 글래스 표면을 확인한다. 투명도 줄이기 환경에서는 같은 창들이 불투명한 검정 표면으로 표시된다.
-3. 세 공개 호스트의 루트가 모두 v4로 연결되는지, 기존 `/#/research`와 `/research/?case=<사례 ID>`가 해당 화면으로 이동하는지 확인한다. 원본 준비 상태는 `http://127.0.0.1:8025/ready`를 조회한다. 로컬 개발 서버는 `npm --prefix apps/web run dev:v4 -- --host 127.0.0.1`로 열고 표시된 주소의 `/v4/`에 접속한다.
+3. 인증 없이 `https://lab.daehun.app/`에서 v4를 읽을 수 있고 `https://check.daehun.app/`은 비로그인 요청을 Cloudflare Access 로그인으로 보내는지 확인한다. 공개 호스트의 `/#/research`와 `/research/?case=<사례 ID>`가 해당 화면으로 이동하는지 확인한다. 원본 준비 상태는 `http://127.0.0.1:8025/ready`를 조회한다. 로컬 개발 서버는 `npm --prefix apps/web run dev:v4 -- --host 127.0.0.1`로 열고 표시된 주소의 `/v4/`에 접속한다.
 
 ## 이전 화면 복구
 
@@ -141,18 +142,20 @@ Chromium에서 320·393·768·1440px로 실제 공개 데이터가 있는 화면
 다음 배포에서도 Chrome이 설치된 PC에서 아래 검사를 실행한다. 리포트와 포지션 화면에서 선택을 양 끝으로 바꿔 실제 칠해지는 면의 반경, 상하좌우 여백, 키보드 포커스를 측정한다. 마지막 인수에 후보 또는 공개 뷰어 주소를 넣는다.
 
 ~~~powershell
-uv run --no-project --with playwright scripts/check-v4-segment-layout.py https://v3.daehun.app/v4/
+uv run --no-project --with playwright scripts/check-v4-segment-layout.py https://lab.daehun.app/v4/
 ~~~
 
 ## 공개 진입점 통합
 
 2026년 11월 28일 서버 버전 `gant-v4-preview.5`로 세 공개 호스트의 진입점을 통합했다. 정적 화면은 직전 배포본을 사용한다. 로그인 후 터널과 단일 운영 스케줄러가 자동 기동한 것을 확인했고, 공개 브라우저에서 월마트 리포트 1334번과 연구 사례 92번을 열어 검증했다.
 
+2026년 12월 3일 공개 주소를 `lab.daehun.app`, 관리자 주소를 `check.daehun.app`으로 정리했다. 관리자 Access 앱의 허용 정책과 audience를 유지했다. 공개 리포트 GET 200, 쓰기 요청 405, 관리자 화면·API의 비로그인 요청 302를 외부에서 확인했다. 시황 지면과 다섯 주제의 카카오 공유용 메타데이터는 공개 주소를 가리킨다. 이전 GANT 주소 `daehun.app`, `research.daehun.app`, `v3.daehun.app`의 터널 규칙과 CNAME을 제거했다.
+
 ## 시황 인사이트 발행
 
 시황 인사이트는 일일 컬럼 수집과 별도로 편집·발행한다. 첫 호는 2026년 12월 3일 기준으로 확정한 다섯 편이다. 뷰어는 [공개 문안과 인용 목록](../../apps/web/src/lib/marketInsights.ts)을 빌드에 포함한다. 발행 절차는 위의 v4 정적 빌드와 게시를 따른다. 원문별 독해 기록, 후보·검증 파일은 로컬 연구 자료로 보관한다.
 
-배포 확인 시 공개 대시보드에서 컬럼 미리보기 아래 대표 시황 표제를 누른다. 휴대폰의 하단 ‘인사이트’와 전체 메뉴의 두 지면, 주제 선택, 출처의 컬럼 상세 및 리포트 링크도 확인한다. 카카오톡 등 외부 공유에는 아래 일반 경로를 쓴다. 첫 HTTP 응답의 HTML에서 해당 지면의 `og:title`, `og:url`, `og:image`를 확인한다. 주제 공유 주소를 새 창에 붙이거나 새로고침해도 그 날짜의 글을 열어야 한다. [지면 공유 주소](https://research.daehun.app/v4/market-insights) · [검색·AI 주제 공유 주소](https://research.daehun.app/v4/market-insights/2026-12-03/alphabet)
+배포 확인 시 공개 대시보드에서 컬럼 미리보기 아래 대표 시황 표제를 누른다. 휴대폰의 하단 ‘인사이트’와 전체 메뉴의 두 지면, 주제 선택, 출처의 컬럼 상세 및 리포트 링크도 확인한다. 카카오톡 등 외부 공유에는 아래 일반 경로를 쓴다. 첫 HTTP 응답의 HTML에서 해당 지면의 `og:title`, `og:url`, `og:image`를 확인한다. 주제 공유 주소를 새 창에 붙이거나 새로고침해도 그 날짜의 글을 열어야 한다. [지면 공유 주소](https://lab.daehun.app/v4/market-insights) · [검색·AI 주제 공유 주소](https://lab.daehun.app/v4/market-insights/2026-12-03/alphabet)
 
 ## 컬럼인사이트 수집
 
@@ -167,7 +170,7 @@ Windows 작업 스케줄러의 `TradingAgents Column Insight Daily`가 매일 08
 
 ### 글별 에이전트 코멘트
 
-[데일리](https://daehun.app/v4/#/columns)는 최신 원문 발행일의 모든 글을 보여준다. [보관함](https://daehun.app/v4/#/columns?view=archive)에서 과거 글을 열 수 있다. 공개 조회는 v4 서버의 `GET /v4/data/columns?daily=1` 및 `GET /v4/data/columns/<글 ID>`로 확인한다. 검색용 임베딩의 설치와 점검은 [의미 검색 운영 문서](COLUMN_SEMANTIC_SEARCH.md)를 따른다.
+[데일리](https://lab.daehun.app/v4/#/columns)는 최신 원문 발행일의 모든 글을 보여준다. [보관함](https://lab.daehun.app/v4/#/columns?view=archive)에서 과거 글을 열 수 있다. 공개 조회는 v4 서버의 `GET /v4/data/columns?daily=1` 및 `GET /v4/data/columns/<글 ID>`로 확인한다. 검색용 임베딩의 설치와 점검은 [의미 검색 운영 문서](COLUMN_SEMANTIC_SEARCH.md)를 따른다.
 
 같은 일일 작업이 수집 결과를 게시한 다음 공개 글 ID와 버전별로 저장된 코멘트를 대조한다. 새 글 두 편을 받으면 글마다 별도 Codex 호출로 요약, GANT 해석, 다음에 확인할 점을 작성한다. 최대 두 글을 동시에 처리한다. 코멘트가 없는 글이나 내용이 달라진 글도 같은 실행에서 처리한다. 생성에는 이 Windows 사용자로 로그인한 Codex를 사용한다.
 

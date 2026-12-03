@@ -141,9 +141,9 @@ test("v4 serves independent install assets and switches complete releases", asyn
   t.after(() => server.close());
   const base = "http://127.0.0.1:" + server.address().port;
   const request = (path, options) => fetch(base + path, options);
-  for (const url of [sharePath, sharePath + "/?kakao_from=chat"]) {
+  for (const [host, url] of [["lab.daehun.app", sharePath], ["check.daehun.app", sharePath + "/?kakao_from=chat"]]) {
     const response = await new Promise((resolve, reject) => {
-      get(base + url, {headers: {"User-Agent": "KakaoTalk-Scrap/1.0", Host: "research.daehun.app"}}, resolve).on("error", reject);
+      get(base + url, {headers: {"User-Agent": "KakaoTalk-Scrap/1.0", Host: host}}, resolve).on("error", reject);
     });
     assert.equal(response.statusCode, 200);
     const chunks = [];
@@ -151,12 +151,12 @@ test("v4 serves independent install assets and switches complete releases", asyn
     const html = Buffer.concat(chunks).toString("utf8");
     assert.ok(html.includes('<meta property="og:title" content="검색 &amp; AI">'));
     assert.ok(html.includes('<meta property="og:description" content="수익은 &quot;어디서&quot; 왔나">'));
-    assert.ok(html.includes('href="https://research.daehun.app' + sharePath + '"'));
-    assert.ok(html.includes('<meta property="og:url" content="https://research.daehun.app' + sharePath + '">'));
-    assert.ok(html.includes('content="https://research.daehun.app/v4/gant-512.png"'));
+    assert.ok(html.includes('href="https://lab.daehun.app' + sharePath + '"'));
+    assert.ok(html.includes('<meta property="og:url" content="https://lab.daehun.app' + sharePath + '">'));
+    assert.ok(html.includes('content="https://lab.daehun.app/v4/gant-512.png"'));
     assert.match(html, /index-11111111/);
   }
-  assert.ok((await (await request("/v4/market-insights")).text()).includes('content="https://daehun.app/v4/market-insights"'));
+  assert.ok((await (await request("/v4/market-insights")).text()).includes('content="https://lab.daehun.app/v4/market-insights"'));
   assert.equal((await request(sharePath, {method: "HEAD"})).status, 200);
   assert.equal((await request("/v4/market-insights/2026-12-03/missing")).status, 404);
   assert.equal((await request("/v4/market-share.json")).status, 404);

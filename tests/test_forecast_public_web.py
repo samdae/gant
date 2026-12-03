@@ -50,7 +50,7 @@ class PublicWebTests(unittest.TestCase):
             check(location.hash==="#/results" && document.activeElement===main,"skip link retained route");
             data.overview.comparisons=[];await render();check(main.innerText.includes("비교 표본이 아직 없습니다"),"empty");
             check(document.documentElement.scrollWidth<=innerWidth,"result overflow");
-            check(document.querySelector(".admin").href==="https://lab.daehun.app/","admin domain");
+            check(document.querySelector(".admin").href==="https://check.daehun.app/","admin domain");
           } catch(e) {issues.push(String(e));}
           const output=document.createElement("output");output.id="test-result";output.textContent=issues.join("/")||"passed";
           document.body.replaceChildren(output);

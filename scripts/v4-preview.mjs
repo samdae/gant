@@ -18,7 +18,7 @@ const assetName = /^[\w.-]+-[\w-]{8,}\.(?:js|css|svg|png|webp|avif|woff2)$/;
 const releaseId = /^[a-f0-9]{64}$/;
 const shareManifest = "market-share.json";
 const sharePathPattern = /^\/v4\/market-insights(?:\/\d{4}-\d{2}-\d{2}\/[a-z0-9-]+)?\/?$/;
-const publicHosts = new Set(["daehun.app", "research.daehun.app", "v3.daehun.app"]);
+const publicOrigin = "https://lab.daehun.app";
 const installFiles = new Set([
   "index.html", "favicon.svg", "gant.webmanifest", "gant-sw.js", "apple-touch-icon.png",
   "gant-192.png", "gant-512.png", "gant-maskable-192.png", "gant-maskable-512.png",
@@ -50,9 +50,8 @@ function escapeHtml(value) {
   return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
-function shareHtml(shell, page, host) {
-  const origin = "https://" + (publicHosts.has(host) ? host : "daehun.app");
-  const url = escapeHtml(origin + page.path);
+function shareHtml(shell, page) {
+  const url = escapeHtml(publicOrigin + page.path);
   const title = escapeHtml(page.title);
   const description = escapeHtml(page.description);
   const metadata = [
@@ -64,7 +63,7 @@ function shareHtml(shell, page, host) {
     '<meta property="og:title" content="' + title + '">',
     '<meta property="og:description" content="' + description + '">',
     '<meta property="og:url" content="' + url + '">',
-    '<meta property="og:image" content="' + origin + '/v4/gant-512.png">',
+    '<meta property="og:image" content="' + publicOrigin + '/v4/gant-512.png">',
     '<meta property="og:image:type" content="image/png">',
     '<meta property="og:image:width" content="512">',
     '<meta property="og:image:height" content="512">',
@@ -186,7 +185,7 @@ export function previewServer(runtime, readPulse, columnOptions, readResearchPic
         file = join(release, relative);
       }
       let bytes = await readFile(file);
-      if (share) bytes = Buffer.from(shareHtml(bytes.toString("utf8"), share, req.headers.host));
+      if (share) bytes = Buffer.from(shareHtml(bytes.toString("utf8"), share));
       res.setHeader("Content-Type", mimeTypes[extname(relative)]);
       res.setHeader("Content-Length", bytes.length);
       res.setHeader("Cache-Control", asset ? "public, max-age=31536000, immutable" : "no-cache");

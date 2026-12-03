@@ -1,6 +1,6 @@
 # TradingAgents Windows 배포 Launchpad
 
-[메인](https://daehun.app/)과 기존 `research.daehun.app`, `v3.daehun.app` 주소는 모두 v4 공개 화면을 연다. v2가 예약 분석을 실행하고 v3가 공개 조회 API를 제공한다.
+[공개 뷰어](https://lab.daehun.app/)와 [관리자 콘솔](https://check.daehun.app/)이 GANT의 두 운영 주소다. v2가 예약 분석을 실행하고 v3가 공개 조회 API를 제공한다.
 
 ## v4 체크아웃에서 시작할 때
 
@@ -11,11 +11,11 @@
 현재 브랜치가 **codex/gant-v3**이면 [v3 Windows 운영 절차](docs/v3/OPERATIONS.md)를 따른다. 개발 서비스는 8024·8025, 전용 PostgreSQL은 55436을 사용한다. 아래의 외부 호스트, 예약 작업, 데이터 이전 절차는 v1·v2 운영 기록이다.
 
 
-[관리용 콘솔](https://lab.daehun.app/)은 Cloudflare Access 인증 후 사용한다. 연구실과 DB의 시작·백업·복구는 [Windows 연구실 운영 문서](docs/forecast-lab/OPERATIONS.md)를 따른다. 아래에는 이전 배포 이력이 포함되어 있다.
+[관리용 콘솔](https://check.daehun.app/)은 Cloudflare Access 인증 후 사용한다. 연구실과 DB의 시작·백업·복구는 [Windows 연구실 운영 문서](docs/forecast-lab/OPERATIONS.md)를 따른다. 아래에는 이전 배포 이력이 포함되어 있다.
 
 이 저장소를 처음 여는 운영자와 LLM을 위한 배포·복구 절차다. Windows PowerShell에서 실행한다. 기준 경로는 C:\Users\samda\dev\TradingAgents다. 경로와 포트는 아래 실측값을 출발점으로 삼고 실행 직전에 다시 확인한다.
 
-## 현재 운영 상태 — 2026-11-23 KST
+## 이전 운영 기록 — 2026-11-23 KST
 
 **Windows 단독 공개 배포 완료.** 운영 주소는 https://daehun.app 이다. 아래의 최초 이전 절차는 복구·재구축 참고용이다. 이미 운영 중인 DB에 최초 생성/복원 절차를 다시 실행하지 않는다.
 
