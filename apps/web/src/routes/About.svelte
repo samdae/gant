@@ -1,9 +1,12 @@
 <script lang="ts">
-  import { isForecastLab } from "../lib/workspace";
+  import { isForecastLab, isV4Viewer } from "../lib/workspace";
   import LabGuide from "../components/LabGuide.svelte";
+  import ServiceGuide from "../components/ServiceGuide.svelte";
 </script>
 
-{#if isForecastLab}
+{#if isV4Viewer}
+  <ServiceGuide />
+{:else if isForecastLab}
   <LabGuide />
 {:else}
 <section class="page about-page">

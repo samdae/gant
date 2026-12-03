@@ -20,6 +20,7 @@ class ReportingBrowserTests(unittest.TestCase):
     def test_round_trip_and_delayed_archive(self):
         setup = """
         const getAsset=window.fetch.bind(window);
+        if(location.pathname.startsWith('/v4/'))localStorage.setItem('gant.v4.last-insight-route','/market-insights');
         let resolveFirst;
         window.statsQueries=[];
         window.caseQueries=[];
@@ -266,6 +267,27 @@ class ReportingBrowserTests(unittest.TestCase):
               await wait(()=>q('.blank h2'));
               if(!visibleTitle('연구 사례') || q('#workspace-drawer a[href="#/research"]')?.textContent.trim()!=='연구 사례')
                 throw Error('empty case page or case menu');
+              location.hash='#/about';
+              await wait(()=>visibleTitle('서비스 소개'));
+              const guide=q('.service-guide');
+              const topics=[...guide.querySelectorAll('details')];
+              if(topics.length!==5 || !topics[0].open || topics.slice(1).some(topic=>topic.open) ||
+                guide.querySelector('.start')?.hash!=='#/dashboard')throw Error('feature guide');
+              for(const topic of topics.slice(1))topic.querySelector('summary').click();
+              const routes=[...guide.querySelectorAll('dt a')].map(a=>a.hash || a.pathname);
+              if(routes.join('|')!==['#/results','#/research','#/observe','#/reports','#/reports?tab=forecast',
+                '/v4/market-insights','#/columns','#/portfolio','#/positions','#/reflections','#/retrospective',
+                '#/schedules','#/live'].join('|'))throw Error('guide destinations');
+              guide.querySelector('a[href="#/reports?tab=forecast"]').click();
+              await wait(()=>selected()==='확률 예측');
+              const dockInsight=q('.phone-tabs a:nth-child(4)');
+              for(const deep of ['#/market-insights/2026-12-03/memory','#/columns/123']){
+                location.hash=deep;
+                await wait(()=>dockInsight.getAttribute('aria-current')==='location');
+                if(dockInsight.hash!=='#/columns')throw Error('insight dock reused remembered route');
+                dockInsight.click();
+                await wait(()=>location.hash==='#/columns');
+              }
             }
             if(document.documentElement.scrollWidth>innerWidth)throw Error('horizontal overflow');
             document.body.innerHTML='<output id="pass">verified</output>';

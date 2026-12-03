@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { location } from "svelte-spa-router";
-  import { currentPage, insightPages, researchHomeRoute, workspaceHref } from "../lib/workspaceNavigation";
+  import { currentPage, researchHomeRoute, workspaceHref } from "../lib/workspaceNavigation";
   import { isPublicViewer, isV4Viewer } from "../lib/workspace";
   import WorkspaceRail from "./WorkspaceRail.svelte";
   import WorkspaceIcon from "./WorkspaceIcon.svelte";
@@ -19,22 +19,7 @@
     },
   ];
   const [research, reports, dashboard, portfolio] = tabs;
-  const insight = { href: insightPages[0].route, label: insightPages[0].label, icon: "market-insights" };
-  const insightStorageKey = "gant.v4.last-insight-route";
-  function savedInsightRoute(): string {
-    if (isV4Viewer) {
-      try {
-        const route = window.localStorage.getItem(insightStorageKey);
-        if (route && insightPages.some((page) => page.route === route)) return route;
-      } catch { /* The dock still works with storage disabled. */ }
-    }
-    return insight.href;
-  }
-  let insightRoute = savedInsightRoute();
-  function rememberInsightRoute(route: string) {
-    insightRoute = route;
-    try { window.localStorage.setItem(insightStorageKey, route); } catch { /* Use the in-memory choice. */ }
-  }
+  const insight = { href: "/columns", label: "인사이트", icon: "market-insights" };
   const desktopTabs = [dashboard, reports, research, portfolio];
   const mobileTabs = [research, reports, dashboard, isV4Viewer ? insight : portfolio];
   let dialog: HTMLDialogElement;
@@ -46,7 +31,6 @@
   $: context = currentPage($location);
   $: publicDashboard = isV4Viewer && isPublicViewer && context.page.route === "/dashboard";
   $: onInsightPage = isV4Viewer && context.section.name === "인사이트";
-  $: if (onInsightPage && insightRoute !== context.page.route) rememberInsightRoute(context.page.route);
   $: activeTab = onInsightPage ? insight : (tabs.find((tab) => tab.href === context.page.route)
     ?? tabs.find((tab) => tab.group === context.section.name));
   $: dockIndex = mobileTabs.findIndex(tab => tab === activeTab);
@@ -262,7 +246,7 @@
 </header>
 <nav class="phone-tabs" class:off-dock={isV4Viewer && dockIndex < 0 && !open} use:glassRim style:--tab-index={open || dockIndex < 0 ? 4 : dockIndex} aria-label="모바일 주 탐색">
   {#each mobileTabs as tab}<a
-      href={workspaceHref(tab === insight ? insightRoute : tab.href)}
+      href={workspaceHref(tab.href)}
       aria-current={!open && tab === activeTab ? "location" : undefined}
       ><WorkspaceIcon name={tab.icon} size={21} /><span>{tab.label}</span></a
     >{/each}
