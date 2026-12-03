@@ -97,6 +97,21 @@ def test_postgres_decisions_survive_restart_and_export_omits_quotes_and_stale_pa
                 upgraded.save_decision("1", versions["1"], "2", versions["2"], {"accepted": False})
                 upgraded.mark_complete("1", versions["1"], {"2": versions["2"]})
             assert reopened.get_decision("1", versions["1"], "2", versions["2"])["accepted"] is True
+            with open_store(dsn, schema=schema, profile_policy="different-questions") as new_questions:
+                assert new_questions.get_profile("1", versions["1"]) is None
+                assert new_questions.get_decision("1", versions["1"], "2", versions["2"]) is None
+                assert new_questions.completed_versions(versions) == set()
+                empty = new_questions.publish(tmp_path, versions)
+                assert empty["articles"] == {} and empty["edges"] == []
+                new_questions.save_profile("1", versions["1"], {"tags": [], "questions": ["새 질문"]})
+                new_questions.save_decision("1", versions["1"], "2", versions["2"], {"accepted": False})
+                new_questions.mark_complete("1", versions["1"], {"2": versions["2"]})
+                fresh = new_questions.publish(tmp_path, versions)
+                assert fresh["articles"]["1"]["tags"] == [] and fresh["edges"] == []
+                assert fresh["profile_policy"] == "different-questions"
+            prior = reopened.publish(tmp_path, versions)
+            assert prior["articles"]["1"]["tags"] == [{"key": "margin", "label": "원가"}]
+            assert [r["target_id"] for r in prior["edges"]] == ["2"]
             versions["2"] = "f" * 64
             assert reopened.completed_versions(versions) == set()
             assert not reopened.publish(tmp_path, versions)["edges"]
