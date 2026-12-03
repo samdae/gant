@@ -1,7 +1,7 @@
 <script lang="ts">
   import { location } from "svelte-spa-router";
   import { isPublicViewer } from "../lib/workspace";
-  import { sections, currentPage } from "../lib/workspaceNavigation";
+  import { sections, currentPage, workspaceHref } from "../lib/workspaceNavigation";
   import GantMark from "./GantMark.svelte";
   import WorkspaceIcon from "./WorkspaceIcon.svelte";
   export let drawer = false;
@@ -13,7 +13,7 @@
 <div class="rail-body" class:as-drawer={drawer}>
   <header class="rail-brand">
     <a
-      href="#/dashboard"
+      href={workspaceHref("/dashboard")}
       on:click={onNavigate}
       aria-label="GANT 대시보드"><GantMark size={36} /><b>GANT</b></a
     >
@@ -27,7 +27,7 @@
         <h2>{section.name}</h2>
         {#each section.pages.filter((page) => !isPublicViewer || page.route !== "/auth") as page}
           <a
-            href={"#" + page.route}
+            href={workspaceHref(page.route)}
             aria-current={active === page.route ? "page" : undefined}
             on:click={onNavigate}
           >

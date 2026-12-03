@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { push } from "svelte-spa-router";
   import InsightTabs from "../components/InsightTabs.svelte";
   import SelectMenu from "../components/SelectMenu.svelte";
   import WorkspaceIcon from "../components/WorkspaceIcon.svelte";
   import { columnDate } from "../lib/columns";
   import { marketInsightEdition, marketInsightHref } from "../lib/marketInsights";
+  import { workspaceHref } from "../lib/workspaceNavigation";
 
   export let params: { edition?: string; topic?: string } = {};
 
@@ -35,7 +35,7 @@
     <div class="mobile-topics">
       <label for="market-topic">이번 호의 주제</label>
       <SelectMenu id="market-topic" value={article.slug} options={topicOptions}
-        panelAlign="end" on:change={event => push(marketInsightHref(event.detail).slice(1))} />
+        panelAlign="end" on:change={event => window.location.assign(marketInsightHref(event.detail))} />
     </div>
 
     <div class="reading-layout">
@@ -84,7 +84,7 @@
               {#each article.sources as source}
                 <li>
                   <small>{source.label}</small>
-                  <a href={source.href} target={source.external ? "_blank" : undefined}
+                  <a href={source.href.startsWith("#/") ? workspaceHref(source.href.slice(1)) : source.href} target={source.external ? "_blank" : undefined}
                     rel={source.external ? "noopener noreferrer" : undefined}>{source.title}</a>
                   {#if source.excerpt}
                     <figure class="source-excerpt">

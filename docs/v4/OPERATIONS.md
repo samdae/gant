@@ -152,7 +152,7 @@ uv run --no-project --with playwright scripts/check-v4-segment-layout.py https:/
 
 시황 인사이트는 일일 컬럼 수집과 별도로 편집·발행한다. 첫 호는 2026년 12월 3일 기준으로 확정한 다섯 편이다. 뷰어는 [공개 문안과 인용 목록](../../apps/web/src/lib/marketInsights.ts)을 빌드에 포함한다. 발행 절차는 위의 v4 정적 빌드와 게시를 따른다. 원문별 독해 기록, 후보·검증 파일은 로컬 연구 자료로 보관한다.
 
-배포 확인 시 공개 대시보드에서 컬럼 미리보기 아래 대표 시황 표제를 누른다. 휴대폰의 하단 ‘인사이트’와 전체 메뉴의 두 지면, 주제 선택, 출처의 컬럼 상세 및 리포트 링크도 확인한다. 공유한 주제 주소는 새 창과 새로고침에서 같은 기준일의 글을 열어야 한다. [시황 첫 호](https://daehun.app/v4/#/market-insights) · [검색·AI 주제 공유 주소](https://daehun.app/v4/#/market-insights/2026-12-03/alphabet)
+배포 확인 시 공개 대시보드에서 컬럼 미리보기 아래 대표 시황 표제를 누른다. 휴대폰의 하단 ‘인사이트’와 전체 메뉴의 두 지면, 주제 선택, 출처의 컬럼 상세 및 리포트 링크도 확인한다. 카카오톡 등 외부 공유에는 아래 일반 경로를 쓴다. 첫 HTTP 응답의 HTML에서 해당 지면의 `og:title`, `og:url`, `og:image`를 확인한다. 주제 공유 주소를 새 창에 붙이거나 새로고침해도 그 날짜의 글을 열어야 한다. [지면 공유 주소](https://research.daehun.app/v4/market-insights) · [검색·AI 주제 공유 주소](https://research.daehun.app/v4/market-insights/2026-12-03/alphabet)
 
 ## 컬럼인사이트 수집
 

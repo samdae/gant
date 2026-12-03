@@ -6,6 +6,7 @@
   import Dashboard from "./routes/Dashboard.svelte";
   import Columns from "./routes/Columns.svelte";
   import MarketInsights from "./routes/MarketInsights.svelte";
+  import { marketPathParams } from "./lib/marketInsightPaths";
   import ColumnDetail from "./routes/ColumnDetail.svelte";
   import Positions from "./routes/Positions.svelte";
   import Schedules from "./routes/Schedules.svelte";
@@ -57,7 +58,7 @@
   };
 
   onMount(() => {
-    if (!window.location.hash) {
+    if (!window.location.hash && !marketEntry) {
       window.location.hash = isForecastLab ? "#" + homeRoute : "#/";
     }
     loadTickerNames();
@@ -66,6 +67,7 @@
   $: showMode = ["/dashboard", "/portfolio", "/positions"].includes($location) || $location.startsWith("/trade/");
   $: showCurrency = ["/dashboard", "/portfolio", "/positions", "/reports", "/retrospective", "/schedules"].includes($location);
 
+  $: marketEntry = isV4Viewer && $location === "/" ? marketPathParams(window.location.pathname) : null;
   let lastLocation = "";
   $: if ($location && $location !== lastLocation) {
     lastLocation = $location;
@@ -86,7 +88,9 @@
 
         {/if}
       </WorkspaceNav>
-      <main class="main-content" id="workspace-content" tabindex="-1"><Router {routes} /></main>
+      <main class="main-content" id="workspace-content" tabindex="-1">
+        {#if marketEntry}<MarketInsights params={marketEntry} />{:else}<Router {routes} />{/if}
+      </main>
     </div>
   </div>
   <ViewportProgress />

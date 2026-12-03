@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { defineConfig, loadEnv } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { VitePWA } from "vite-plugin-pwa";
+import { marketInsightEdition, marketInsightHref } from "./src/lib/marketInsights";
 import { pulseMiddleware } from "../../scripts/v4-report-pulse.mjs";
 import { researchPickMiddleware } from "../../scripts/v4-research-pick.mjs";
 
@@ -62,6 +63,14 @@ export default defineConfig(({ mode }) => {
           });
         },
         generateBundle() {
+          if (v4) {
+            const {date, topics} = marketInsightEdition;
+            const pages = [
+              {path: marketInsightHref(), title: "시황 인사이트 · GANT", description: date + " 기준 · " + topics.map(topic => topic.sector).join(", ")},
+              ...topics.map(topic => ({path: marketInsightHref(topic.slug), title: topic.title + " · GANT 시황 인사이트", description: topic.intro})),
+            ];
+            this.emitFile({type: "asset", fileName: "market-share.json", source: JSON.stringify(pages)});
+          }
           for (const fileName of installFiles) {
             this.emitFile({ type: "asset", fileName, source: installAsset(fileName) });
           }

@@ -16,6 +16,9 @@ const researchBookmarks = new Map([
 ]);
 const assetName = /^[\w.-]+-[\w-]{8,}\.(?:js|css|svg|png|webp|avif|woff2)$/;
 const releaseId = /^[a-f0-9]{64}$/;
+const shareManifest = "market-share.json";
+const sharePathPattern = /^\/v4\/market-insights(?:\/\d{4}-\d{2}-\d{2}\/[a-z0-9-]+)?\/?$/;
+const publicHosts = new Set(["daehun.app", "research.daehun.app", "v3.daehun.app"]);
 const installFiles = new Set([
   "index.html", "favicon.svg", "gant.webmanifest", "gant-sw.js", "apple-touch-icon.png",
   "gant-192.png", "gant-512.png", "gant-maskable-192.png", "gant-maskable-512.png",
@@ -41,6 +44,35 @@ function shellAssets(html) {
   if (!links.some(name => name.endsWith(".js")) || !links.some(name => name.endsWith(".css"))
       || !links.every(name => assetName.test(name))) throw Error("Invalid v4 shell assets");
   return links;
+}
+
+function escapeHtml(value) {
+  return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+function shareHtml(shell, page, host) {
+  const origin = "https://" + (publicHosts.has(host) ? host : "daehun.app");
+  const url = escapeHtml(origin + page.path);
+  const title = escapeHtml(page.title);
+  const description = escapeHtml(page.description);
+  const metadata = [
+    '<link rel="canonical" href="' + url + '">',
+    '<meta name="description" content="' + description + '">',
+    '<meta property="og:site_name" content="GANT">',
+    '<meta property="og:locale" content="ko_KR">',
+    '<meta property="og:type" content="' + (page.path === "/v4/market-insights" ? "website" : "article") + '">',
+    '<meta property="og:title" content="' + title + '">',
+    '<meta property="og:description" content="' + description + '">',
+    '<meta property="og:url" content="' + url + '">',
+    '<meta property="og:image" content="' + origin + '/v4/gant-512.png">',
+    '<meta property="og:image:type" content="image/png">',
+    '<meta property="og:image:width" content="512">',
+    '<meta property="og:image:height" content="512">',
+    '<meta property="og:image:alt" content="GANT">',
+  ].join("\n");
+  return shell.replace(/<title>[^<]*<\/title>/i, () => "<title>" + title + "</title>")
+    .replace(/<meta\s+name="description"[^>]*>/i, "")
+    .replace("</head>", () => metadata + "\n</head>");
 }
 
 async function putImmutable(file, bytes) {
@@ -72,6 +104,13 @@ export async function activate(runtime, revision) {
 export async function publish(runtime, dist) {
   const files = new Map();
   for (const name of installFiles) files.set(name, await readFile(join(dist, name)));
+  const shareBytes = await readFile(join(dist, shareManifest));
+  const pages = JSON.parse(shareBytes.toString());
+  if (!Array.isArray(pages) || !pages.some(page => page.path === "/v4/market-insights")
+      || !pages.every(page => sharePathPattern.test(page.path) && typeof page.title === "string" && typeof page.description === "string")) {
+    throw Error("Invalid market insight share metadata");
+  }
+  files.set(shareManifest, shareBytes);
   const links = shellAssets(files.get("index.html").toString());
   const manifest = JSON.parse(files.get("gant.webmanifest"));
   if (manifest.id !== prefix || manifest.scope !== prefix || manifest.start_url !== "/v4/#/dashboard"
@@ -124,11 +163,12 @@ export function previewServer(runtime, readPulse, columnOptions, readResearchPic
       if (match) { res.setHeader("Location", prefix + "#/research/" + match[1]); return stop(307); }
     }
     if (!bookmark && !path.startsWith(prefix)) return stop(404);
-    const relative = bookmark || path.slice(prefix.length) || "index.html";
+    const sharePath = sharePathPattern.test(path) ? path.replace(/\/$/, "") : null;
+    const relative = sharePath ? "index.html" : bookmark || path.slice(prefix.length) || "index.html";
     const asset = relative.startsWith("assets/") && assetName.test(relative.slice(7));
     if (!bookmark && !asset && !installFiles.has(relative)) return stop(404);
     try {
-      let file;
+      let file, share;
       if (bookmark) {
         // This navigation shim translates legacy #results and #observe in the browser.
         file = new URL(bookmark, bookmarkRoot);
@@ -137,9 +177,16 @@ export function previewServer(runtime, readPulse, columnOptions, readResearchPic
       } else {
         const revision = await readFile(join(runtime, "current"), "utf8");
         if (!releaseId.test(revision)) return stop(503);
-        file = join(runtime, "releases", revision, relative);
+        const release = join(runtime, "releases", revision);
+        if (sharePath) {
+          const pages = JSON.parse(await readFile(join(release, shareManifest), "utf8"));
+          share = pages.find(page => page.path === sharePath);
+          if (!share) return stop(404);
+        }
+        file = join(release, relative);
       }
-      const bytes = await readFile(file);
+      let bytes = await readFile(file);
+      if (share) bytes = Buffer.from(shareHtml(bytes.toString("utf8"), share, req.headers.host));
       res.setHeader("Content-Type", mimeTypes[extname(relative)]);
       res.setHeader("Content-Length", bytes.length);
       res.setHeader("Cache-Control", asset ? "public, max-age=31536000, immutable" : "no-cache");

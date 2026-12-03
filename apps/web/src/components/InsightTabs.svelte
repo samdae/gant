@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { insightPages } from "../lib/workspaceNavigation";
+  import { insightPages, workspaceHref } from "../lib/workspaceNavigation";
   export let section: "columns" | "market";
   $: currentRoute = section === "columns" ? "/columns" : "/market-insights";
 </script>
 
 <nav class="insight-tabs" aria-label="인사이트 지면">
   {#each insightPages as page}
-    <a href={"#" + page.route} aria-current={page.route === currentRoute ? "page" : undefined}>{page.label}</a>
+    <a href={workspaceHref(page.route)} aria-current={page.route === currentRoute ? "page" : undefined}>{page.label}</a>
   {/each}
 </nav>
 

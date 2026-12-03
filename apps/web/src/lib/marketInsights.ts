@@ -1,4 +1,5 @@
 import { columnHref } from "./columns";
+import { marketIndexPath, marketTopicPath } from "./marketInsightPaths";
 
 type InsightSource = {
   label: string;
@@ -184,6 +185,5 @@ export const marketInsightEdition: { date: string; topics: MarketInsight[] } = {
 };
 
 export function marketInsightHref(topic?: string) {
-  if (!topic) return "#/market-insights";
-  return "#/market-insights/" + marketInsightEdition.date + "/" + encodeURIComponent(topic);
+  return topic ? marketTopicPath(marketInsightEdition.date, topic) : marketIndexPath;
 }

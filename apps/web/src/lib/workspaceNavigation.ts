@@ -1,4 +1,5 @@
 import { isV4Viewer } from "./workspace";
+import { marketIndexPath, marketPathParams } from "./marketInsightPaths";
 
 export const homeRoute = isV4Viewer ? "/dashboard" : "/reports";
 export const insightPages = [
@@ -48,7 +49,18 @@ export const sections = [
   },
 ];
 
+export function workspaceHref(route: string) {
+  if (isV4Viewer && route === "/market-insights") return marketIndexPath;
+  if (isV4Viewer && typeof window !== "undefined" && marketPathParams(window.location.pathname)) {
+    return "/v4/#" + route;
+  }
+  return "#" + route;
+}
+
 export function currentPage(location: string) {
+  if (isV4Viewer && location === "/" && typeof window !== "undefined" && marketPathParams(window.location.pathname)) {
+    location = "/market-insights";
+  }
   const [, base = "", detail] = location.split("?")[0].split("/");
   const aliases: Record<string, string> = {
     "": homeRoute,

@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, copyFile, readFile, writeFile, rm } from "node:fs/promi
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { once } from "node:events";
+import { get } from "node:http";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { fileURLToPath } from "node:url";
@@ -37,7 +38,8 @@ test("v4 groups both insight readers and their deep links in the same menu secti
     server: { middlewareMode: true, hmr: false, preTransformRequests: false, watch: null },
   });
   t.after(() => vite.close());
-  const { currentPage, sections } = await vite.ssrLoadModule("/src/lib/workspaceNavigation.ts");
+  const { currentPage, sections, workspaceHref } = await vite.ssrLoadModule("/src/lib/workspaceNavigation.ts");
+  const { marketInsightHref } = await vite.ssrLoadModule("/src/lib/marketInsights.ts");
   const group = sections.find(section => section.name === "인사이트");
   assert.deepEqual(group.pages.map(page => page.route), ["/columns", "/market-insights"]);
   for (const [href, label] of [
@@ -49,6 +51,20 @@ test("v4 groups both insight readers and their deep links in the same menu secti
     const { section, page } = currentPage(href);
     assert.equal(section, group);
     assert.equal(page.label, label);
+  }
+  assert.equal(marketInsightHref("memory"), "/v4/market-insights/2026-12-03/memory");
+  assert.equal(workspaceHref("/market-insights"), "/v4/market-insights");
+  assert.equal(workspaceHref("/columns"), "#/columns");
+  // A source link must leave the clean document before the browser creates its
+  // history entry. A hash-only navigation here breaks Back in embedded Chrome.
+  const originalWindow = globalThis.window;
+  try {
+    globalThis.window = { location: { pathname: marketInsightHref("memory") } };
+    assert.equal(workspaceHref("/columns/224129404995"), "/v4/#/columns/224129404995");
+    assert.equal(currentPage("/").page.route, "/market-insights");
+  } finally {
+    if (originalWindow === undefined) delete globalThis.window;
+    else globalThis.window = originalWindow;
   }
 });
 
@@ -106,12 +122,18 @@ test("v4 serves independent install assets and switches complete releases", asyn
   const css = "style-aaaaaaaa.css";
   const older = "index-11111111.js";
   const newer = "index-22222222.js";
-  const shell = name => '<html><head><meta name="forecast-console-access" content="public-readonly">' +
+  const shell = name => '<html><head><title>GANT</title><meta name="description" content="generic"><meta name="forecast-console-access" content="public-readonly">' +
     '<link rel="icon" href="/v4/favicon.svg"><link rel="manifest" href="/v4/gant.webmanifest">' +
     '<link rel="stylesheet" href="/v4/assets/' + css + '"><script src="/v4/assets/' + name + '"></script></head></html>';
   await writeFile(join(dist, "assets", css), "body {}");
   await writeFile(join(dist, "assets", older), "const n = 1;");
   await writeFile(join(dist, "index.html"), shell(older));
+  const sharePath = "/v4/market-insights/2026-12-03/alphabet";
+  const shares = [
+    {path: "/v4/market-insights", title: "시황 인사이트 · GANT", description: "2026-12-03 · 5편"},
+    {path: sharePath, title: "검색 & AI", description: '수익은 "어디서" 왔나'},
+  ];
+  await writeFile(join(dist, "market-share.json"), JSON.stringify(shares));
   const first = await publish(runtime, dist);
   const server = previewServer(runtime);
   server.listen(0, "127.0.0.1");
@@ -119,6 +141,25 @@ test("v4 serves independent install assets and switches complete releases", asyn
   t.after(() => server.close());
   const base = "http://127.0.0.1:" + server.address().port;
   const request = (path, options) => fetch(base + path, options);
+  for (const url of [sharePath, sharePath + "/?kakao_from=chat"]) {
+    const response = await new Promise((resolve, reject) => {
+      get(base + url, {headers: {"User-Agent": "KakaoTalk-Scrap/1.0", Host: "research.daehun.app"}}, resolve).on("error", reject);
+    });
+    assert.equal(response.statusCode, 200);
+    const chunks = [];
+    for await (const chunk of response) chunks.push(chunk);
+    const html = Buffer.concat(chunks).toString("utf8");
+    assert.ok(html.includes('<meta property="og:title" content="검색 &amp; AI">'));
+    assert.ok(html.includes('<meta property="og:description" content="수익은 &quot;어디서&quot; 왔나">'));
+    assert.ok(html.includes('href="https://research.daehun.app' + sharePath + '"'));
+    assert.ok(html.includes('<meta property="og:url" content="https://research.daehun.app' + sharePath + '">'));
+    assert.ok(html.includes('content="https://research.daehun.app/v4/gant-512.png"'));
+    assert.match(html, /index-11111111/);
+  }
+  assert.ok((await (await request("/v4/market-insights")).text()).includes('content="https://daehun.app/v4/market-insights"'));
+  assert.equal((await request(sharePath, {method: "HEAD"})).status, 200);
+  assert.equal((await request("/v4/market-insights/2026-12-03/missing")).status, 404);
+  assert.equal((await request("/v4/market-share.json")).status, 404);
   assert.match(await (await request("/v4/")).text(), /index-11111111/);
   assert.equal((await request("/v4", {redirect:"manual"})).headers.get("Location"), "/v4/");
   assert.equal((await request("/api/status")).status, 404);
@@ -139,13 +180,17 @@ test("v4 serves independent install assets and switches complete releases", asyn
   await assert.rejects(publish(runtime, dist), /Missing assets/);
   assert.match(await (await request("/v4/")).text(), /index-11111111/);
   await writeFile(join(dist, "assets", newer), "const n = 2;");
+  shares[1].title = "새로 발행한 제목";
+  await writeFile(join(dist, "market-share.json"), JSON.stringify(shares));
   const second = await publish(runtime, dist);
   assert.notEqual(first, second);
   assert.match(await (await request("/v4/")).text(), /index-22222222/);
+  assert.match(await (await request(sharePath)).text(), /새로 발행한 제목/);
   assert.equal((await request("/v4/assets/" + older)).status, 200);
   const head = await request("/v4/assets/" + newer, {method:"HEAD"});
   assert.match(head.headers.get("Cache-Control"), /immutable/);
   assert.equal(await head.text(), "");
   await activate(runtime, first);
+  assert.match(await (await request(sharePath)).text(), /검색 &amp; AI/);
   assert.match(await (await request("/v4/")).text(), /index-11111111/);
 });

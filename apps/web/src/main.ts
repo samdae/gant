@@ -7,11 +7,12 @@ import "./styles/v4-theme.css";
 import "./styles/columns.css";
 import App from "./App.svelte";
 
-import { isForecastLab } from "./lib/workspace";
+import { isForecastLab, isV4Viewer } from "./lib/workspace";
+import { marketPathParams } from "./lib/marketInsightPaths";
 
 import { homeRoute } from "./lib/workspaceNavigation";
 
-if (isForecastLab && (!window.location.hash || window.location.hash === "#/")) {
+if (isForecastLab && !(isV4Viewer && marketPathParams(location.pathname)) && (!location.hash || location.hash === "#/")) {
   history.replaceState(history.state, "", "#" + homeRoute);
 }
 

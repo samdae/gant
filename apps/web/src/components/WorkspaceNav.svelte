@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { location } from "svelte-spa-router";
-  import { currentPage, insightPages } from "../lib/workspaceNavigation";
+  import { currentPage, insightPages, workspaceHref } from "../lib/workspaceNavigation";
   import { isPublicViewer, isV4Viewer } from "../lib/workspace";
   import WorkspaceRail from "./WorkspaceRail.svelte";
   import WorkspaceIcon from "./WorkspaceIcon.svelte";
@@ -241,12 +241,12 @@
 
 <header class="context-bar">
   <div class="context-inner" class:dense={denseControls}>
-    <a href="#/dashboard" class="mobile-brand" aria-label="GANT 대시보드">
+    <a href={workspaceHref("/dashboard")} class="mobile-brand" aria-label="GANT 대시보드">
       <GantMark size={32} /><b>GANT</b>
     </a>
     <nav class="desk-tabs" aria-label="주 탐색">
       {#each desktopTabs as tab}
-        <a href={"#" + tab.href} aria-current={tab === activeTab ? "location" : undefined}>{tab.label}</a>
+        <a href={workspaceHref(tab.href)} aria-current={tab === activeTab ? "location" : undefined}>{tab.label}</a>
       {/each}
     </nav>
     <div class="actions"><slot /></div>
@@ -262,7 +262,7 @@
 </header>
 <nav class="phone-tabs" class:off-dock={isV4Viewer && dockIndex < 0 && !open} use:glassRim style:--tab-index={open || dockIndex < 0 ? 4 : dockIndex} aria-label="모바일 주 탐색">
   {#each mobileTabs as tab}<a
-      href={"#" + (tab === insight ? insightRoute : tab.href)}
+      href={workspaceHref(tab === insight ? insightRoute : tab.href)}
       aria-current={!open && tab === activeTab ? "location" : undefined}
       ><WorkspaceIcon name={tab.icon} size={21} /><span>{tab.label}</span></a
     >{/each}
