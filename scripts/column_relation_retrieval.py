@@ -7,7 +7,9 @@ from pathlib import Path
 import re
 import sqlite3
 import threading
+from time import sleep
 import unicodedata
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 
@@ -49,8 +51,19 @@ def semantic(query, source):
                "before_version": source["content_sha256"]}
     request = Request("http://127.0.0.1:18743/search", data=json.dumps(payload).encode(),
                       headers={"Content-Type": "application/json"}, method="POST")
-    with QUERY_SLOTS, urlopen(request, timeout=15) as response:
-        result = json.load(response)
+    # The semantic service picks up a newly published index asynchronously.
+    delays = iter((5, 10, 15, 30))
+    while True:
+        try:
+            with QUERY_SLOTS, urlopen(request, timeout=15) as response:
+                result = json.load(response)
+            break
+        except HTTPError as error:
+            delay = next(delays, None)
+            if error.code != 503 or delay is None:
+                raise
+            error.close()
+        sleep(delay)
     if (result.get("model") != "intfloat/multilingual-e5-base" or not isinstance(result.get("hits"), list)
             or result.get("before_post_id") != payload["before_post_id"]
             or result.get("before_version") != payload["before_version"]):

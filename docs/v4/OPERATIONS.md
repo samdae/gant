@@ -174,6 +174,7 @@ uv run --no-project --with playwright scripts/check-v4-segment-layout.py https:/
 Windows 작업 스케줄러의 `TradingAgents Column Insight Daily`가 매일 08:30(이 PC의 한국시간)에 네이버 블로그 `ranto28`의 전체 공개 목록을 확인한다. Forecast Lab의 Python 환경에서 `pythonw.exe`로 실행한다. 글과 코멘트는 파일로 보관하고, 태그와 글 사이의 검증 결과는 기존 PostgreSQL 연구 DB에 저장한다. 종목 분석과 가상매매는 별도 작업에서 실행한다.
 
 - 등록 계정은 `samda`이며 Windows 로그인 세션에서 동작한다. PC를 꺼 두어 놓친 일정은 로그인 후 작업 스케줄러가 보충한다. 화면을 잠근 동안에도 실행할 수 있다.
+- 연관 글 검색 서버가 색인 갱신 중이거나 요청이 몰려 HTTP 503을 반환하면 5초, 10초, 15초, 30초 간격으로 같은 글 버전을 다시 조회한다. 마지막 시도까지 실패하면 해당 작업을 실패로 기록한다.
 - 저장소는 `C:\Users\samda\dev\TradingAgents-research-data\mer-blog\archive`다. `index.json`은 마지막으로 전체 대조를 마친 공개 글 목록이고, `posts\<글 ID>.json`은 개별 글이다. `published_at`은 원문 발행 시각, `first_collected_at`과 `checked_at`은 이 PC의 수집·재확인 시각이다.
 - 공개 목록 전체에서 새 ID와 제목·분류 변경을 찾는다. 최근 50편의 본문은 매일 다시 확인하고 이전 글은 30일에 걸쳐 나누어 재확인한다. 새로 비공개가 된 글은 다음 완성 목록에서 빠지며 이전에 받은 파일은 로컬에 남는다.
 - 각 파일에 출처, 작성자, 개별 이용허락과 본문 안의 같은 블로그 링크 ID를 기록한다. 이용허락을 확인한 글은 텍스트 문단을 보관한다. 그 밖의 글은 파일의 `content_status`, `summary_ko`, `preview`로 수록 범위를 확인할 수 있다. 이미지·첨부파일은 내려받지 않는다.

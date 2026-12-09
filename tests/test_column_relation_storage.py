@@ -1,17 +1,58 @@
 """Storage and retrieval regression checks for version-scoped, two-path column relationships."""
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+from io import BytesIO
 import json
 import os
 from pathlib import Path
 import sys
+from urllib.error import HTTPError
 from uuid import uuid4
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import column_relation_retrieval as retrieval
 from column_relation_retrieval import CandidateIndex
 from column_relation_store import StoreBusy, open_store
+
+
+@pytest.mark.parametrize(("statuses", "expected_delays"), [
+    ([503, 200], [5]),
+    ([503] * 5, [5, 10, 15, 30]),
+    ([400], []),
+])
+def test_versioned_search_retries_only_transient_unavailability(monkeypatch, statuses, expected_delays):
+    from threading import BoundedSemaphore
+    row = {"post_id": "7", "content_sha256": "c" * 64}
+    attempts, delays = [], []
+    slot = BoundedSemaphore(1)
+
+    def respond(request, timeout):
+        status = statuses[len(attempts)]
+        attempts.append(json.loads(request.data))
+        if status != 200:
+            raise HTTPError(request.full_url, status, "search failed", {}, BytesIO())
+        return BytesIO(json.dumps({"model": "intfloat/multilingual-e5-base", "hits": [],
+                                   "before_post_id": "7", "before_version": row["content_sha256"]}).encode())
+
+    def wait(seconds):
+        assert slot.acquire(blocking=False)
+        slot.release()
+        delays.append(seconds)
+
+    monkeypatch.setattr(retrieval, "QUERY_SLOTS", slot)
+    monkeypatch.setattr(retrieval, "urlopen", respond)
+    monkeypatch.setattr(retrieval, "sleep", wait)
+    if statuses[-1] == 200:
+        assert retrieval.semantic("수요 전망", row) == []
+    else:
+        with pytest.raises(HTTPError) as error:
+            retrieval.semantic("수요 전망", row)
+        assert error.value.code == statuses[-1]
+    assert delays == expected_delays
+    assert attempts == [{"query": "수요 전망", "limit": 24, "before_post_id": "7",
+                         "before_version": row["content_sha256"]}] * len(statuses)
 
 
 def post(archive, pid, day, text):
