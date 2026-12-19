@@ -2,7 +2,9 @@
 
 ## 인계 시 먼저 확인할 항목
 
-기획과 측정 규약은 [기획](PRODUCT.md)과 [설계](DESIGN.md)에 있다. 프로젝트는 `C:\Users\samda\dev\TradingAgents-ForecastLab`의 `codex/forecast-lab` 브랜치다. 메인 공개 도메인은 이 v2 체크아웃을 사용한다. 연구실 주소는 이 PC의 [로컬 대시보드](http://127.0.0.1:8014/)다.
+기획과 측정 규약은 [기획](PRODUCT.md)과 [설계](DESIGN.md)에 있다. 프로젝트는 `C:\Users\samda\dev\TradingAgents-ForecastLab`의 `codex/forecast-lab` 브랜치다. 이 v2 체크아웃이 정규 분석을 실행한다. 외부 화면은 v4를 사용한다. 연구실 주소는 이 PC의 [로컬 대시보드](http://127.0.0.1:8014/)다.
+
+과거 실패 회차는 [소급 분석 실행과 복구](REPLAY.md)를 따른다. 기본 동작은 조회 전용이다. 실제 실행은 정규 작업 상태나 연구 데이터를 갱신하지 않고 콘솔 DB의 별도 테이블과 공개용 파일을 쓴다.
 
 | 구성 | 연구실 설정 |
 |---|---|
@@ -27,30 +29,23 @@
 
 설정 적용 전 `/api/status`의 progress.phase가 idle이고 `/workspace-api/queue`의 running이 null, total이 0인지 확인한다. 8014의 loopback 리스너가 이 체크아웃의 `lab.env`와 `serve --console`을 사용하는지 식별한 후 그 리스너만 재기동한다. `scripts/start-forecast-lab.ps1`로 시작해 `/ready`, `/api/status`와 원래의 예약 목록을 확인한다. 수집기 설치 및 점검 절차는 v3 브랜치의 [이슈 수집 운영 문서](https://github.com/samdae/gant/blob/codex/gant-v3/docs/v3/ISSUES.md)를 따른다.
 
-로그인 없이 [메인 콘솔](https://daehun.app/) 또는 [기존 공개 주소](https://research.daehun.app/)에서 대시보드, 종목별 분석 리포트, 연구 결과, 가상계좌 잔고·수량·체결, 예약과 회고를 조회한다. [운영 콘솔](https://lab.daehun.app/)은 승인된 이메일로 받은 Cloudflare Access 일회용 코드로 로그인한다. 관리 세션은 12시간이며 가상매매 변경에는 콘솔 자체 관리자 인증도 필요하다.
+### 외부 경로와 소급 분석 확인
 
-### 외부 경로와 복구
-
-| 호스트 | 터널 원본 | 외부 방문자의 권한 |
+| 호스트와 경로 | 터널 원본 | 권한 |
 |---|---|---|
-| `research.daehun.app` | `http://127.0.0.1:8015` | 운영 콘솔과 같은 화면으로 익명 조회 |
-| `lab.daehun.app` | `http://127.0.0.1:8014` | **Forecast Lab** Access 앱의 개별 이메일 정책으로 전체 콘솔 보호 |
-| `daehun.app` | `http://127.0.0.1:8015` | 메인 v2 공개 조회 |
-| `v3.daehun.app` | `http://127.0.0.1:8025` | 별도 v3 DB의 읽기 전용 프리뷰. 8024는 로컬 운영자 전용 |
+| `lab.daehun.app`의 `/api/`, `/public-api/`, `/workspace-api/`, `/healthz`, `/ready` | `http://127.0.0.1:8025` | 기존 공개 조회 |
+| `lab.daehun.app`의 나머지 경로 | `http://127.0.0.1:8035` | [v4 화면](https://lab.daehun.app/v4/)과 소급 분석 조회 |
+| `check.daehun.app` | `http://127.0.0.1:8014` | Cloudflare Access로 보호한 관리 콘솔 |
 
-공개 앱은 관리 서버와 같은 `apps/web/dist` 파일에 읽기 전용 표시를 넣어 제공한다. 공개 프로세스는 DB 인증 없이 지정된 8014 조회 결과를 사용한다. 핵심 경로는 `/workspace-api/reports`, `/workspace-api/portfolio/config`, `/api/cases` 및 연구 상세다. 초기 공개판의 `/public-api/` 경로도 호환용으로 제공한다. 검색·필터는 읽기 요청이며 게시·삭제·설정 변경·작업 실행과 WebSocket 연결은 공개 서버가 차단한다.
-
-1. Windows의 기존 named tunnel 설정은 `%LOCALAPPDATA%\TradingAgentsDeploy\tunnel.yml`에 있다. 변경 전에 현재 설정을 접근 제한된 런타임 폴더로 백업한다. 관리 호스트 규칙의 `originRequest.access.required: true`, 팀 `daehun-forecast-lab` 및 Access 앱의 실제 `audTag`를 유지한다. 기존 정책은 승인 이메일 하나 및 일회용 코드 로그인으로 보호한다.
-2. 위 표의 호스트를 각각 정확히 지정한다. v2 공개 호스트는 8015, v3 공개 호스트는 8025로 연결되며 마지막 미일치 규칙은 `http_status:404`다. 공개·운영 연구 호스트의 DNS는 모두 기존 터널을 가리키는 프록시된 CNAME이다. 최초 등록은 Cloudflare DNS 관리 화면 또는 도메인 관리 권한이 있는 환경의 `cloudflared tunnel route dns <터널> research.daehun.app`에서 한다. 일상적인 Windows 기동에는 DNS 관리용 인증서가 필요하지 않다.
-3. 로컬 준비 상태와 공개 상세를 확인한 뒤 `cloudflared tunnel --config <후보 파일> ingress validate`와 각 호스트의 `ingress rule`을 확인한다. 활성 파일에 후보를 원자적으로 반영하고 같은 구성 경로로 새 커넥터를 시작한다. 새 프로세스에서 등록 로그를 확인한 뒤 실행 경로와 PID를 확인한 이전 커넥터만 종료한다. 공유 터널은 **TradingAgents Public Tunnel** 작업이 기동한다. v2의 **TradingAgents Forecast Lab** 작업이 8014·8015를, **TradingAgents V3 Preview** 작업이 8024·8025를 기동한다. 세 작업은 현재 Windows 사용자 로그온 시와 15분 간격으로 실행된다. v2 작업과 백업은 계속 활성 상태이며 v1의 두 예약 작업은 비활성 상태다.
-4. 새 브라우저로 공개 홈과 실제 상세를 열고, 공개 호스트의 리포트·포트폴리오 조회가 200이고 내부 실행 이벤트가 404인지 확인한다. 공개 경로의 쓰기 차단은 격리 테스트에서 확인한다. 익명으로 운영 호스트에 접속하면 팀의 `cloudflareaccess.com`으로 이동하며 `daehun.app/healthz`와 `v3.daehun.app/healthz`는 200이어야 한다. 각 공개 주소의 `/api/cases?limit=1`을 해당 로컬 공개 서버와 대조한다.
-5. 공개를 중단해야 하면 공개 호스트 규칙을 제거하고 새 커넥터를 등록한 뒤 이전 커넥터를 종료한다. 그 도메인은 마지막 404 규칙을 사용한다. 공개 앱만 다시 시작할 때는 8015 소유 프로세스의 체크아웃과 모듈을 검증한 뒤 전용 기동 스크립트 `scripts/start-forecast-lab-public.ps1`를 실행한다. 프라이빗 운영 앱과 DB는 계속 동작한다.
+1. Windows의 기존 named tunnel 설정은 `%LOCALAPPDATA%\TradingAgentsDeploy\tunnel.yml`에 있다. 관리 호스트의 Access 검증과 승인 이메일 정책, 공개 API 규칙의 우선순위, 다른 서비스 규칙을 유지한다. 이전 GANT 호스트를 추가하지 않는다.
+2. 커넥터를 바꿔야 하면 설정 원본을 백업하고 `cloudflared tunnel --config <후보 파일> ingress validate`와 각 호스트의 `ingress rule`을 확인한다. 새 커넥터의 등록을 확인한 뒤 이전 프로세스만 종료한다. 일반 화면 배포에는 터널 변경이 필요 없다.
+3. 소급 분석은 [v4 운영 문서](https://github.com/samdae/gant/blob/codex/gant-v4/docs/v4/OPERATIONS.md)의 8035 뷰어에서 읽는다. `/v4/data/replays`를 로컬과 공개 호스트에서 대조하고, 종목별 소급 회차와 정규 상세를 모두 확인한다. 관리자 비로그인 요청은 Access 인증으로 이동해야 한다. 공개 파일을 다시 내보내는 데에는 서버 재시작이 필요 없다.
 
 ### 공유 터널 점검
 
 Windows v2 체크아웃에서 `scripts/start-windows-tunnel.ps1 -CheckOnly`로 설정 파일과 커넥터의 실제 등록 상태를 확인한다. 커넥터 복구는 `Start-ScheduledTask -TaskName 'TradingAgents Public Tunnel'`로 실행한다. 현재 Windows 사용자 로그온이 기동 조건이다. 커넥터 실행 파일과 터널 자격 파일은 기존 TradingAgentsDeploy에 남아 있다. v1 데이터·API·Nginx는 중지된 상태로 유지한다. 메인 주소의 `/sw.js`는 v1을 방문했던 브라우저의 기존 서비스 워커를 해제한다.
 
-프런트엔드 변경 시 8014와 8015가 동일한 새 해시 파일을 쓰도록 assets를 먼저 복사하고 index.html을 마지막에 교체한다. API가 변경되면 연구 및 가상매매 워커가 유휴 상태일 때 두 서비스의 프로세스 ID와 체크아웃을 확인한 뒤 재기동한다. 새 브라우저로 공개 대시보드, 종목 리포트, 포트폴리오, 예약, 연구 사례와 성과 탭을 점검한다.
+내부 v2 프런트엔드 변경 시 8014와 8015가 동일한 새 해시 파일을 쓰도록 assets를 먼저 복사하고 index.html을 마지막에 교체한다. API가 변경되면 연구 및 가상매매 워커가 유휴 상태일 때 두 서비스의 프로세스 ID와 체크아웃을 확인한 뒤 재기동한다. 새 브라우저로 공개 대시보드, 종목 리포트, 포트폴리오, 예약, 연구 사례와 성과 탭을 점검한다.
 
 2026-11-24 배포 후 로그인 없는 외부 Chrome 393px·1440px에서 대시보드, 코카콜라 리포트 본문, 보유·포트폴리오, 예약·회고, 29번 예측 상세와 성과를 조회했다. 운영 조회 경로와 대조한 최근 리포트 20건의 분석 본문 260개가 일치했다. 공개 조회 API는 200, 쓰기 메서드는 405, 내부 실행 이벤트는 404였다. 검증 시점에 포트폴리오 계좌가 설정되지 않아 해당 화면은 빈 상태였다. 관리 호스트의 익명 접속은 Cloudflare Access 인증으로 연결된다.
 
@@ -156,7 +151,7 @@ finally { Remove-Item Env:FORECAST_LAB_ACCEPTANCE_DSN -ErrorAction SilentlyConti
 
 ### 자동 작업과 복원 확인
 
-두 Windows 작업은 현재 사용자, 대화형 로그온, 일반 권한으로 등록되어 있다. 기동 작업은 Windows PowerShell을 숨김 모드로 실행하며 인수는 `-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "C:\Users\samda\dev\TradingAgents-ForecastLab\scripts\start-forecast-lab-services.ps1"`이다. 트리거는 사용자 로그온과 15분 간격의 반복이다. 앱 내부 스캔과 별개로 프로세스 종료에서 복구한다. 시장 공급자 조회 한 번은 60초, 모델 응답 한 번은 최대 300초로 제한한다. 개장이 더 가까우면 남은 시간이 모델 호출의 상한이다.
+두 Windows 작업은 현재 사용자, 대화형 로그온, 일반 권한으로 등록되어 있다. 기동 작업은 Windows PowerShell을 숨김 모드로 실행하며 인수는 `-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "C:\Users\samda\dev\TradingAgents-ForecastLab\scripts\start-forecast-lab-services.ps1"`이다. 트리거는 사용자 로그온과 3시간 간격의 반복이다. 앱 내부 스캔과 별개로 프로세스 종료에서 복구한다. 시장 공급자 조회 한 번은 60초, 모델 응답 한 번은 최대 300초로 제한한다. 개장이 더 가까우면 남은 시간이 모델 호출의 상한이다.
 
 **TradingAgents Forecast Lab Backup**은 매일 03:25 KST에 이 체크아웃의 `.venv\Scripts\python.exe`로 `scripts\backup-forecast-lab.py`를 실행한다. 수동 실행은 프로젝트 루트에서 `.\.venv\Scripts\python.exe scripts\backup-forecast-lab.py`다. 연구·콘솔 DB를 별도 덤프로 만들고 각각 전체 아카이브를 읽어 검증한 파일만 `%LOCALAPPDATA%\TradingAgentsForecastLab\backups\*.dump`에 저장한다. 이 백업은 연구 DB와 동일한 PC에 있다. 디스크 자체의 장애에 대비하려면 검증된 덤프를 다른 저장소에도 보관한다.
 
