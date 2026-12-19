@@ -39,6 +39,7 @@ class ScheduledEngineTests(unittest.TestCase):
                 self.assertNotIn("OPENAI_API_KEY", env)
                 self.assertEqual(env["LAST30DAYS_CONFIG_DIR"], kwargs["cwd"])
                 self.assertEqual(env["FROM_BROWSER"], "off")
+                self.assertEqual(env["LAST30DAYS_YT_PLAYER_CLIENT"], "")
                 self.assertIn("--no-browser-cookies", cmd)
                 self.assertEqual(cmd[cmd.index("--search") + 1], "youtube")
                 self.assertEqual(cmd[cmd.index("--days") + 1], "30")

@@ -8,6 +8,8 @@
 
 운영 검색기는 Windows 런타임 아래 고정된 upstream 체크아웃과 전용 Python 가상환경을 사용한다. 현재 구성은 last30days 4.6.0 (`7c2e1c2b099b13abd4397910168c4f53e638bb21`), Python 3.12, yt-dlp 2026.11.23이다. 검색 소스는 Hacker News와 YouTube다. 한국 종목에는 한국어 종목명을 사용한다. 출처와 날짜를 검증한 결과만 공개한다.
 
+예약 수집 시 `LAST30DAYS_YT_PLAYER_CLIENT`를 빈 문자열로 지정해 yt-dlp가 기본 YouTube 클라이언트를 선택하도록 한다.
+
 새 Windows 설치에서는 v3 루트에서 다음과 같이 검색기를 준비한다. 기존 설치에서는 HEAD와 가상환경 패키지 버전을 확인한다. v2·v3 앱의 기존 Python 환경은 따로 운영한다.
 
 ~~~powershell
