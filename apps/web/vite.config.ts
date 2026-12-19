@@ -6,6 +6,7 @@ import { marketInsightEdition, marketInsightHref } from "./src/lib/marketInsight
 import { pulseMiddleware } from "../../scripts/v4-report-pulse.mjs";
 import { researchPickMiddleware } from "../../scripts/v4-research-pick.mjs";
 import { performanceCommentaryMiddleware } from "../../scripts/v4-performance-commentary.mjs";
+import { replaysMiddleware } from "../../scripts/v4-replays.mjs";
 
 export default defineConfig(({ mode }) => {
   const v4 = mode === "v4";
@@ -44,11 +45,13 @@ export default defineConfig(({ mode }) => {
         name: "v4-public-research",
         apply: () => v4,
         configureServer(server) {
+          server.middlewares.use(replaysMiddleware());
           server.middlewares.use(pulseMiddleware());
           server.middlewares.use(researchPickMiddleware());
           server.middlewares.use(performanceCommentaryMiddleware());
         },
         configurePreviewServer(server) {
+          server.middlewares.use(replaysMiddleware());
           server.middlewares.use(pulseMiddleware());
           server.middlewares.use(researchPickMiddleware());
           server.middlewares.use(performanceCommentaryMiddleware());

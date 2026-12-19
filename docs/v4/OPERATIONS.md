@@ -70,6 +70,14 @@ Windows 뷰어는 고정된 주소 `127.0.0.1:8025`의 공개 리포트 목록�
 
 릴리스에서 `scripts/v4-preview.mjs` 또는 `scripts/v4-report-pulse.mjs`가 바뀌면 8035의 실행 파일·작업 소유자를 먼저 확인하고 위 절차로 v4 작업을 다시 기동한다. 연동 확인은 새 자료를 먼저 제공한 뒤 번들을 게시하는 순서로 진행한다. `/v4/data/report-pulse`의 티커·두 리포트 ID를 `/workspace-api/reports?ticker=WMT&limit=2` 등으로 대조하고, 화면에서 최신 회차의 링크를 눌러 같은 ID인지 확인한다. 8025는 조회에 사용하며 예약 실행과 DB 권한은 v2의 기존 설정을 따른다.
 
+## 소급 분석 조회
+
+운영자 실행과 결과 내보내기는 Windows `TradingAgents-ForecastLab`의 `docs/forecast-lab/REPLAY.md`를 따른다. 8035의 v4 뷰어는 같은 Windows 계정의 `%LOCALAPPDATA%\TradingAgentsForecastLab\replays\public.json`만 읽는다. 파일이 바뀌면 다음 조회에 반영된다. 뷰어에서 재분석이나 매매를 실행할 수 없다.
+
+- `GET /v4/data/replays`는 티커, 작업 ID, 회차, 거래일만 담은 배열을 최근 거래일 순으로 반환한다. `GET /v4/data/replays?ticker=WMT`는 해당 종목의 공개 분석과 시각, 인용된 HTTPS 기사, 소급 모의계좌의 결과도 반환한다. 두 응답 모두 `Cache-Control: no-store`를 사용한다.
+- 빈 배열은 공개된 결과가 없는 상태다. 503이면 내보낸 파일의 경로와 형식, 현재 사용자의 읽기 권한을 확인한다. 원본 모델 입력이나 내부 오류를 브라우저로 전달하지 않는다.
+- `scripts/v4-replays.mjs` 또는 `scripts/v4-preview.mjs`가 바뀌면 위 절차로 8035 작업을 다시 기동한다. 두 조회가 정상인지 확인한 뒤 번들을 게시한다. [월마트 14회차 소급 분석](https://lab.daehun.app/v4/#/reports/wmt?replay=1753)에서 거래일과 원래 작업 시각, 재분석 시각을 대조하고, 정규 리포트의 최신 판단과 회차 수에는 소급 기록이 포함되지 않는지 점검한다. 종목과 작업 ID가 어긋난 링크에서는 다른 회차나 정규 리포트를 대신 열지 않는다.
+
 ## 예측 성과 해설 배포
 
 해설을 작성하고 보관하는 곳은 Windows `TradingAgents-ForecastLab`의 연구 워커와 `forecast_lab_research` DB다. v4 화면 서버는 `GET /v4/data/performance-commentary?market=all`에서 8014의 `GET /api/performance-commentary?market=all`을 읽는다. `kr`와 `us`도 같은 방식으로 조회한다. 원본 자료와 직전 해설을 담은 모델 입력은 운영 워커에 둔다.

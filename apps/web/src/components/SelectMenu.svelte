@@ -7,6 +7,8 @@
 
   export let id: string | undefined = undefined;
   export let value = "";
+  // URL-driven choices must follow the active route even on immediate back navigation.
+  export let controlled = false;
   export let options: { value: string; label: string }[] = [];
   export let ariaLabel: string | undefined = undefined;
   export let placeholder = "선택";
@@ -91,8 +93,8 @@
     if (!option) return;
     open = false;
     trigger.focus({ preventScroll: true });
-    value = option.value;
-    dispatch("change", value);
+    if (!controlled) value = option.value;
+    dispatch("change", option.value);
   }
 
   function keyboard(event: KeyboardEvent) {

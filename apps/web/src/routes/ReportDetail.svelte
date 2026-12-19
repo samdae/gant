@@ -3,7 +3,10 @@
   import InstrumentLabel from "../components/InstrumentLabel.svelte";
   import ReportIssueArchive from "../components/ReportIssueArchive.svelte";
   import ReportDecisionEvidence from "../components/ReportDecisionEvidence.svelte";
-  import { isForecastLab, isPublicViewer } from "../lib/workspace";
+  import { isForecastLab, isPublicViewer, isV4Viewer } from "../lib/workspace";
+  import { onDestroy } from "svelte";
+  import { fetchReplays, replayLink, type Replay } from "../lib/reportReplays";
+  import ReportReplay from "../components/ReportReplay.svelte";
   import { params, querystring } from "svelte-spa-router";
   import { fetchReportsByTicker } from "../lib/api/endpoints";
   import { publicJson } from "../lib/api/publicReads";
@@ -117,6 +120,29 @@
   let decisionKey = "";
   let decisionLabel = "";
   let openSections: Record<string, boolean> = {};
+  let replays: Replay[] | null = null;
+  let replayError = false;
+  let replayRequest: AbortController | undefined;
+
+  async function loadReplays(symbol: string) {
+    replayRequest?.abort();
+    const request = new AbortController();
+    replayRequest = request;
+    replays = null;
+    replayError = false;
+    try {
+      const rows = await fetchReplays(request.signal, symbol);
+      if (!request.signal.aborted) replays = rows;
+    } catch {
+      if (!request.signal.aborted) replayError = true;
+    }
+  }
+  onDestroy(() => replayRequest?.abort());
+
+  function selectReplay(id: string) {
+    const row = replays?.find(item => String(item.job_id) === id);
+    if (row) window.location.hash = replayLink(row);
+  }
 
   const toggle = (key: string) => {
     openSections[key] = !openSections[key];
@@ -223,7 +249,14 @@
     ticker = String($params.ticker).toUpperCase();
   }
 
-  $: if (ticker) {
+  $: replayId = isV4Viewer ? new URLSearchParams($querystring).get("replay") : null;
+  $: replayMode = replayId !== null;
+  $: replay = replays?.find(row => String(row.job_id) === replayId);
+  $: replayOptions = (replays ?? []).map(row => ({ value: String(row.job_id), label: row.cycle + "회차 · " + row.session + " 거래일" }));
+  $: replaySymbol = isV4Viewer && /^[1-9]\d*$/.test(ticker) && !replayMode ? report?.ticker || "" : ticker;
+  $: if (isV4Viewer && replaySymbol) loadReplays(replaySymbol);
+
+  $: if (ticker && !replayMode) {
     const requested = isForecastLab ? new URLSearchParams($querystring).get("report") || "" : "";
     loadReport(ticker, /^[1-9]\d{0,15}$/.test(requested) ? requested : "");
   }
@@ -242,12 +275,25 @@
   <div class="page-container">
     {#if isForecastLab}
       <header class="report-heading">
-        <a class="archive-back" href="#/reports"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m11 5-5 5 5 5m-5-5h9"/></svg>리포트 목록</a>
-        <div class="report-identity">
-          <h2><InstrumentLabel ticker={report?.ticker || ticker} name={report?.display_name} /></h2>
-          {#if report && !loading && !error}<p>분석 리포트 <span>·</span> <time datetime={report.created_at}>{formatDateTime(report.created_at)}</time></p>{/if}
+        <div class="report-links">
+          <a class="archive-back" href="#/reports"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m11 5-5 5 5 5m-5-5h9"/></svg>리포트 목록</a>
+          {#if replayMode}
+            <a class="archive-back" href={"#/reports/" + encodeURIComponent(ticker.toLowerCase())}>정규 리포트</a>
+          {:else if replays?.length}
+            <a class="archive-back" href={replayLink(replays[0])}>소급 분석 {replays.length}건</a>
+          {/if}
         </div>
-        {#if report && !loading && !error}
+        <div class="report-identity">
+          <h2><InstrumentLabel ticker={replayMode ? ticker : report?.ticker || ticker} name={replayMode ? undefined : report?.display_name} /></h2>
+          {#if !replayMode && report && !loading && !error}<p>분석 리포트 <span>·</span> <time datetime={report.created_at}>{formatDateTime(report.created_at)}</time></p>{/if}
+        </div>
+        {#if replayMode && replayOptions.length}
+          <div class="round-select">
+            <label for="replay-select">소급 회차</label>
+            <SelectMenu id="replay-select" controlled value={replayId ?? ""} options={replayOptions} placeholder="회차 선택"
+              on:change={(event) => selectReplay(event.detail)} />
+          </div>
+        {:else if !replayMode && report && !loading && !error}
           <div class="round-select"><label for="cycle-select">발행 회차</label>
             <SelectMenu id="cycle-select" value={selectedReportId} options={reportOptions} placeholder="회차 선택"
               on:change={(event) => handleReportChange(event.detail)} />
@@ -261,7 +307,18 @@
       </div>
     {/if}
 
-    {#if loading}
+    {#if replayError}
+      <div class="error-text" role="alert">소급 분석을 불러오지 못했습니다. <button type="button" on:click={() => loadReplays(replaySymbol)}>다시 조회</button></div>
+    {/if}
+    {#if replayMode}
+      {#if replay}
+        <ReportReplay row={replay} />
+      {:else if replays}
+        <p role="status">이 종목에 해당하는 소급 분석을 찾을 수 없습니다.</p>
+      {:else if !replayError}
+        <PendingState label="소급 분석 조회 중" />
+      {/if}
+    {:else if loading}
       <div class="card" style="padding:16px"><PendingState label="분석 리포트 조회 중"/></div>
     {:else if error}
       <div class="card error-text" style="padding:16px">{error}</div>
@@ -357,7 +414,9 @@
 
 <style>
   .report-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:10px 22px; padding-bottom:8px; }
-  .archive-back { grid-column:1/-1; display:inline-flex; align-items:center; gap:6px; width:fit-content; color:var(--fl-accent); font-size:.85rem; font-weight:650; text-decoration:none; }
+  .report-links { grid-column:1/-1; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+  .archive-back { display:inline-flex; align-items:center; min-height:44px; gap:6px; width:fit-content; color:var(--fl-accent); font-size:.85rem; font-weight:650; text-decoration:none; }
+  .error-text button { background:transparent; border:0; color:var(--fl-accent); cursor:pointer; }
   .archive-back svg,.disclose { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
   .archive-back:hover { text-decoration:underline; }
   .report-identity h2 { margin:0; font:730 clamp(2rem,4vw,3.5rem)/1.15 var(--fl-display); letter-spacing:-.04em; }

@@ -8,6 +8,7 @@
   import { onMount, onDestroy } from "svelte";
   import ReportPulse from "../components/ReportPulse.svelte";
   import type { PulseRow } from "../lib/reportPulse";
+  import { fetchReplays, replayLink, type ReplaySummary } from "../lib/reportReplays";
   import { querystring } from "svelte-spa-router";
   import { fetchReportTickers } from "../lib/api/endpoints";
   import { formatDateTime, formatErrorMessage } from "../lib/utils/format";
@@ -48,6 +49,22 @@
   let pulseError = false;
   let request: AbortController;
   let comparisonFilter = "";
+  let replays = new Map<string, ReplaySummary[]>();
+  let replayError = false;
+
+  async function loadReplays(signal: AbortSignal) {
+    replayError = false;
+    try {
+      const index = new Map<string, ReplaySummary[]>();
+      for (const row of await fetchReplays(signal)) {
+        if (!index.has(row.ticker)) index.set(row.ticker, []);
+        index.get(row.ticker)!.push(row);
+      }
+      if (!signal.aborted) replays = index;
+    } catch {
+      if (!signal.aborted) replayError = true;
+    }
+  }
 
   async function loadTickers() {
     request?.abort();
@@ -58,6 +75,7 @@
     error = "";
     try {
       if (usePulse) {
+        void loadReplays(req.signal);
         try {
           const res = await fetch("/v4/data/report-pulse", {signal: req.signal});
           if (!res.ok) throw new Error(String(res.status));
@@ -114,6 +132,8 @@
   $: pulseMap = new Map(pulse.map(row => [row.ticker, row]));
   $: visiblePulse = visibleTickers.map(row => pulseMap.get(row.ticker)).filter((row): row is PulseRow => !!row);
   $: directoryRows = visibleTickers.filter(row => !comparisonFilter || pulseMap.get(row.ticker)?.status === comparisonFilter);
+  $: replayOnly = [...replays.entries()].filter(([symbol]) => !comparisonFilter &&
+    !published.some(row => row.ticker === symbol) && matchesSearch(symbol, instrumentName(symbol, $tickerNames)));
   function latestDecision(item: TickerSummary) {
     if (item.comparison === "unavailable") return "UNAVAILABLE";
     return normalizeDecision((item.stored_decision_position === undefined
@@ -178,7 +198,10 @@
             {/each}
           </div>
         {/if}
-        {#if loading || error || !directoryRows.length}
+        {#if replayError}
+          <div class="desk-state" role="alert">소급 분석 목록을 불러오지 못했습니다. <button class="retry" on:click={() => loadReplays(request.signal)}>다시 조회</button></div>
+        {/if}
+        {#if loading || error || (!directoryRows.length && !replayOnly.length)}
           <div class="desk-state" role="status">
             {#if loading}<PendingState label="분석 리포트 조회 중"/>
             {:else if error}{error} <button on:click={loadTickers}>다시 조회</button>
@@ -186,6 +209,7 @@
           </div>
         {:else}
           {#each directoryRows as item (item.ticker)}
+            {@const past = replays.get(item.ticker)}
             <div class="publication">
               <a href={`#/reports/${encodeURIComponent(item.ticker.toLowerCase())}`} class="publication-link">
                 <span class="publication-company"><InstrumentLabel ticker={item.ticker} name={item.display_name} /></span>
@@ -202,9 +226,20 @@
                   <span>회차 {item.report_count}건</span>
                   <svg class:opened={roundsTicker === item.ticker} viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m3 4.8 3 3 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
+                {#if past?.length}
+                  <a class="replay" href={replayLink(past[0])} aria-label={item.ticker + " 소급 분석 " + past.length + "건"}>소급 분석 {past.length}건</a>
+                {/if}
               </div>
             </div>
             {#if roundsTicker === item.ticker}<ReportRounds ticker={item.ticker} />{/if}
+          {/each}
+        {/if}
+        {#if !loading}
+          {#each replayOnly as [symbol, past] (symbol)}
+            <div class="publication">
+              <span class="publication-company"><InstrumentLabel ticker={symbol} /></span>
+              <a class="replay" href={replayLink(past[0])} aria-label={symbol + " 소급 분석 " + past.length + "건"}>소급 분석 {past.length}건</a>
+            </div>
           {/each}
         {/if}
       </section>
@@ -279,6 +314,11 @@
   .publication-link time { text-align:right; color:var(--fl-muted); font-size:.83rem; }
   .round-picker button { display:inline-flex; align-items:center; justify-content:center; gap:5px; padding:0 10px; font:630 .79rem var(--fl-font); border:0; cursor:pointer; background:var(--fl-surface-subtle); color:var(--fl-accent); white-space:nowrap; }
   .round-picker svg { width:12px; height:12px; transition:transform .18s ease; }
+  .round-picker { display:grid; justify-items:stretch; padding-block:5px; }
+  .replay,.desk-state .retry { display:inline-flex;justify-content:center;align-items:center;color:var(--fl-accent);font:620 .81rem var(--fl-font);min-height:44px;white-space:nowrap;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--fl-line); }
+  .publication > .replay { margin-left:auto; }
+  .desk-state .retry { background:none;border:none;cursor:pointer; }
+  .replay:hover,.desk-state .retry:hover { text-decoration-color:currentColor; }
   .round-picker .opened { transform:rotate(180deg); }
   .desk-state button { font:inherit; color:var(--fl-accent); }
   @media(max-width:620px) {

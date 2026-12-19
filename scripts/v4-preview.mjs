@@ -7,6 +7,7 @@ import { pulsePath, pulseMiddleware } from "./v4-report-pulse.mjs";
 import { columnsPath, columnsMiddleware } from "./v4-columns.mjs";
 import { researchPickPath, researchPickMiddleware } from "./v4-research-pick.mjs";
 import { commentaryPath, performanceCommentaryMiddleware } from "./v4-performance-commentary.mjs";
+import { replaysPath, replaysMiddleware } from "./v4-replays.mjs";
 
 const prefix = "/v4/";
 const bookmarkRoot = new URL("../packages/tradingagents/forecast_lab/web/", import.meta.url);
@@ -143,17 +144,19 @@ export async function publish(runtime, dist) {
   return revision;
 }
 
-export function previewServer(runtime, readPulse, columnOptions, readResearchPick, fetchCommentary) {
+export function previewServer(runtime, readPulse, columnOptions, readResearchPick, fetchCommentary, readReplays) {
   const servePulse = pulseMiddleware(readPulse);
   const serveColumns = columnsMiddleware(columnOptions);
   const serveResearchPick = researchPickMiddleware(readResearchPick);
   const serveCommentary = performanceCommentaryMiddleware(fetchCommentary);
+  const serveReplays = replaysMiddleware(readReplays);
   const server = createServer(async (req, res) => {
     res.setHeaders(new Headers(securityHeaders));
     res.setHeader("Cache-Control", "no-store");
     const stop = (code) => { res.writeHead(code); res.end(); };
     const path = req.url.split("?", 1)[0];
     if (path === commentaryPath) return serveCommentary(req, res);
+    if (path === replaysPath) return serveReplays(req, res);
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.setHeader("Allow", "GET, HEAD");
       return stop(405);
