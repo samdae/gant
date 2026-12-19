@@ -1,8 +1,11 @@
 """LangChain adapter for the official, ChatGPT-authenticated Codex runtime."""
 
 import json
+import logging
 import os
+from contextlib import contextmanager
 from tempfile import TemporaryDirectory
+from time import sleep
 from typing import Any
 from uuid import uuid4
 
@@ -13,6 +16,30 @@ from langchain_core.utils.function_calling import convert_to_openai_tool
 from openai_codex import ApprovalMode, Codex, CodexConfig, Sandbox
 
 from .base_client import BaseLLMClient
+
+
+logger = logging.getLogger(__name__)
+
+
+@contextmanager
+def _codex_workspace():
+    workspace = TemporaryDirectory(prefix="gant-codex-")
+    try:
+        yield workspace.name
+    finally:
+        # Windows can briefly retain the runtime's working directory after SDK exit.
+        # Retry only removal so a completed turn never needs to run again.
+        for delay in (0, 0.05, 0.15, 0.4):
+            if delay:
+                sleep(delay)
+            try:
+                workspace.cleanup()
+                break
+            except PermissionError as exc:
+                if getattr(exc, "winerror", None) not in (5, 32):
+                    raise
+        else:
+            logger.warning("Codex temporary directory is still locked: %s", workspace.name)
 
 
 class ChatCodex(BaseChatModel):
@@ -69,7 +96,7 @@ class ChatCodex(BaseChatModel):
             }
 
         prompt = json.dumps(messages_to_dict(history), ensure_ascii=False, default=str)
-        with TemporaryDirectory() as cwd, Codex(CodexConfig(cwd=cwd)) as codex:
+        with _codex_workspace() as cwd, Codex(CodexConfig(cwd=cwd)) as codex:
             account = codex.account().account
             if account is None or account.root.type != "chatgpt":
                 raise RuntimeError("TradingAgents requires ChatGPT sign-in. Run codex login.")

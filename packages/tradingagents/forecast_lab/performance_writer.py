@@ -11,7 +11,7 @@ from .model_runner import invoke_codex
 FIELDS = ("headline", "calibration", "methods", "memory")
 SCOPE_NAMES = {"all": "전체", "kr": "한국", "us": "미국"}
 TOKEN = re.compile(r"\[\[([a-z_]+)\]\]")
-MODEL_TIMEOUT = 180
+MODEL_TIMEOUT = 300
 
 INSTRUCTIONS = """당신은 GANT의 한국어 예측 성과 편집자다. 시장마다 **이번에 채점한 결과**를 누적 검증과
 연결해, 독자가 이번에 무엇을 알게 됐고 다음에 무엇을 지켜볼지 이해하게 써라. 다음에 주가가 어떻게 될지,

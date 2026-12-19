@@ -21,12 +21,11 @@ Integration Flow:
 import asyncio
 import os
 import logging
-import math
 import threading
 import time
 import traceback
 from typing import Dict, Any, List, Optional
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -36,6 +35,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 from tradingagents.errors import DataVendorError, DecisionParseError, AgentExecutionError
 from tradingagents.forecast_lab.scheduled_sources import collect_scheduled_issues
 from tradingagents.agents.utils.news_citations import cited_refs
+from tradingagents.scheduler.daily_quote import InvalidQuote, fetch_close, latest_quote_day
 from tradingagents.scheduler.news_evidence import trade_news_for_close
 from tradingagents.runtime_context import set_schedule_context, reset_schedule_context
 from tradingagents.scheduler.portfolio_pipeline import PortfolioPipeline
@@ -516,7 +516,7 @@ class TickerScheduler:
                     logger.info("%s: Ignoring stale or completed job %s", ticker, schedule_job_id)
                     return False
 
-            latest_market_date = self._get_latest_market_date(ticker)
+            latest_market_date = self._get_latest_market_date(ticker, cfg.get("market"))
             if latest_market_date is None:
                 if schedule_job_id is not None:
                     job_repo.update_status(
@@ -535,7 +535,7 @@ class TickerScheduler:
             if hasattr(last_data_date, "isoformat"):
                 last_data_date = last_data_date.isoformat()
 
-            if last_data_date == latest_market_date:
+            if last_data_date and last_data_date >= latest_market_date:
                 if schedule_job_id is not None:
                     job_repo.update_status(
                         schedule_job_id, "skipped",
@@ -577,6 +577,7 @@ class TickerScheduler:
                 self._run_analysis_cycle_impl(
                     ticker,
                     schedule_job_id,
+                    expected_date=latest_market_date,
                 )
                 return True
             finally:
@@ -600,6 +601,8 @@ class TickerScheduler:
         self,
         ticker: str,
         schedule_job_id: int,
+        *,
+        expected_date: Optional[str] = None,
     ):
         from tradingagents.storage import (
             ScheduleConfigRepository,
@@ -623,7 +626,16 @@ class TickerScheduler:
 
         quote_metadata = {}
         quote_requested_at = datetime.now(timezone.utc)
-        raw_price, data_date = self._get_latest_close(ticker, schedule_job_id, quote_metadata=quote_metadata)
+        try:
+            raw_price, data_date = self._get_latest_close(
+                ticker, schedule_job_id, expected_date=expected_date, quote_metadata=quote_metadata,
+            )
+        except DataVendorError as error:
+            job_repo.update_status(
+                schedule_job_id, "failed", error_type="vendor_failure",
+                error_message=str(error)[:500], error_detail=str(error.details),
+            )
+            raise
         current_price = round(raw_price, 2)
         trade_date = data_date
 
@@ -1057,87 +1069,44 @@ class TickerScheduler:
         retries: int = 2,
         retry_delay: int = 30,
         *,
+        expected_date: Optional[str] = None,
         quote_metadata: Optional[dict] = None,
     ) -> tuple[float, str]:
-        """Return (close_price, data_date_iso) from yfinance.
-
-        Always uses the latest available bar. The scheduler runs after
-        market close (CronTrigger), so the latest bar is the confirmed
-        daily close. The previous 'today guard' that skipped to the
-        prior day has been removed — it caused all scheduled analyses
-        to use stale (T-1) prices.
-        """
+        """Keep retries on the exact trading day used by the duplicate check."""
+        expected_date = expected_date or self._get_latest_market_date(ticker)
+        day = date.fromisoformat(expected_date)
         errors = []
         total_attempts = retries + 1
-
         for attempt in range(1, total_attempts + 1):
+            exact = attempt > 1
             try:
-                import yfinance as yf
-
-                ticker_obj = yf.Ticker(ticker)
-                history = ticker_obj.history(period="5d", interval="1d")
-
-                if history.empty:
-                    raise ValueError("No price data returned")
-
-                price = float(history["Close"].iloc[-1])
-
-                latest_index = history.index[-1]
-                verified_date = True
-                try:
-                    # Keep market-local calendar date (do NOT convert timezone).
-                    # tz_convert(None) can shift KRX timestamps (+09:00) to previous day.
-                    data_date = latest_index.tz_localize(None).date()
-                except Exception:
-                    try:
-                        data_date = latest_index.date()
-                    except Exception:
-                        data_date = datetime.now().date()
-                        verified_date = False
-
-                if not math.isfinite(price) or price <= 0:
-                    raise ValueError("Close price must be positive and finite")
-                if quote_metadata is not None and verified_date:
-                    # Use the metadata from this daily response. history_metadata may fetch a different chart.
-                    chart = getattr(getattr(ticker_obj, "_price_history", None), "_history_metadata", None)
-                    if isinstance(chart, dict):
-                        quote_metadata.update({k: chart.get(k) for k in (
-                            "symbol", "instrumentType", "currency", "exchangeName", "exchangeTimezoneName",
-                        )})
-                return price, data_date.isoformat()
-
-            except Exception as e:
-                error_msg = (
-                    f"price vendor failed for {ticker} "
-                    f"(attempt {attempt}/{total_attempts})"
+                price, metadata = fetch_close(ticker, day, exact=exact)
+            except Exception as error:
+                reason = str(error) if isinstance(error, InvalidQuote) else type(error).__name__
+                query = "dated" if exact else "5d"
+                message = (
+                    f"Price lookup for {ticker} on {expected_date} failed "
+                    f"({query}, attempt {attempt}/{total_attempts}): {reason}"
                 )
-                errors.append({"attempt": attempt, "error": str(e)})
-                self._log_schedule_job(
-                    schedule_job_id, "vendor_retry", error_msg, str(e),
-                )
-                logger.warning(f"{ticker}: {error_msg} - {e}")
-
-                if attempt < total_attempts:
+                errors.append({"attempt": attempt, "query": query, "error": reason})
+                self._log_schedule_job(schedule_job_id, "vendor_retry", message, reason)
+                logger.warning(message)
+                # Try a different request immediately. Back off before repeating it.
+                if exact and attempt < total_attempts:
                     time.sleep(retry_delay)
+                continue
+
+            if quote_metadata is not None:
+                quote_metadata.update(metadata)
+            return price, expected_date
 
         raise DataVendorError(
-            f"Failed to fetch current price for {ticker}",
+            f"Failed to fetch close for {ticker} on {expected_date}",
             details=errors,
         )
 
-    def _get_latest_market_date(self, ticker: str) -> Optional[str]:
-        try:
-            import yfinance as yf
+    def _get_latest_market_date(self, ticker: str, market: Optional[str] = None) -> str:
+        from tradingagents.storage.schedule_config_repo import detect_ticker_defaults
 
-            ticker_obj = yf.Ticker(ticker)
-            history = ticker_obj.history(period="7d")
-            if history.empty:
-                return None
-
-            latest = history.index.max()
-            if getattr(latest, "tzinfo", None) is not None:
-                latest = latest.tz_localize(None)
-            return latest.date().isoformat()
-        except Exception as e:
-            logger.warning(f"{ticker}: Failed to fetch latest market date: {e}")
-            return None
+        market = market or detect_ticker_defaults(ticker)[2]
+        return latest_quote_day(ticker, market, datetime.now(timezone.utc)).isoformat()

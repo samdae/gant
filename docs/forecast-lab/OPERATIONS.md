@@ -95,6 +95,12 @@ Invoke-RestMethod http://127.0.0.1:8014/workspace-api/health
 
 해설이 늦어지면 `lab_commentary_batches`에서 최근 묶음의 `attempts`와 `next_try_at`, `lab_commentary_inputs`에서 해당 `batch_id`의 사례 수를 조회한다. 로그의 `Performance commentary deferred`와 서비스 계정의 Codex 로그인 상태도 확인한다. 한 묶음은 최초 시도 후 5분, 두 번째 시도 후 10분이 지나면 다시 시도한다. 세 번 모두 실패하면 마지막 발행본을 계속 제공한다. 다음 채점 묶음이 들어오면 미발행 결과까지 함께 반영한다. `lab_performance_commentary`에서 시장별 `batch_id`, `scored_count`, `generated_at`으로 발행 이력을 확인할 수 있다.
 
+## 운영 장애 점검
+
+- **종가 조회 실패** 시 `schedule_jobs`의 `vendor_failure`와 거래일을 확인한다. 미국·한국 주식은 거래소의 마지막 마감일에 해당하는 비조정 종가를 사용한다. 최근 5일 조회에서 해당 종가를 확인할 수 없으면 날짜를 지정해 다시 조회한다. 그날의 유효한 값이 끝내 없으면 분석을 중단한다.
+- **Codex 작업 폴더 잠금** 시 Windows 오류 32·5에 한해 폴더 삭제를 최대 세 번 재시도한다. 잠금이 계속되면 `Codex temporary directory is still locked` 경고를 남기고 모델 응답이나 원래 오류를 보존한다.
+- **예측 성과 해설 지연** 시 연구 서버 로그와 위의 발행 이력을 확인한다. 전체·한국·미국 해설을 함께 작성하는 모델 호출의 제한 시간은 회당 300초다. 한 묶음당 최대 세 번 시도하며 근거 검증을 통과한 해설만 게시한다.
+
 ## 콘솔의 데이터와 권한
 
 브라우저에서 `/#/research`는 연구, `/#/`는 대시보드, `/#/portfolio`는 포트폴리오, `/#/schedules`는 가상매매 분석 예약이다. `/research/`는 연구 단독 보기다. `/api/`는 전향 연구, `/workspace-api/`는 이 앱의 가상매매 REST·WebSocket 경로다. 연구의 관찰 티커와 콘솔의 분석 예약은 주기와 용도가 다르다. 8014 콘솔의 변경은 별도 DB에 저장한다.
